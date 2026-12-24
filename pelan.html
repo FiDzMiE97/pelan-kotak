@@ -38,6 +38,8 @@ header{flex-wrap:nowrap;flex:none}header>*{flex:none}#menuBtn{order:1;font-size:
 #menu{position:fixed;left:112px;top:52px;width:230px;max-height:calc(100vh - 70px);overflow:auto;gap:6px;padding:8px;background:#fff;border-radius:12px;box-shadow:0 8px 40px #0009;z-index:8}
 #menu>*{min-height:40px;text-align:left}body:not(.menu) #menu{display:none}body.menu #menu{display:grid}
 aside section{margin-bottom:14px}#wrap #copyFloor{position:absolute;left:50%;top:58%;transform:translateX(-50%);white-space:nowrap}
+#cutBar{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;width:max-content;max-width:96%;padding:6px 6px 6px 14px;background:#ffe08a;border-radius:10px;box-shadow:0 4px 16px #0008}
+#cutBar button{min-height:40px}body:not(.cutting) #cutBar{display:none}body.cutting #plan{cursor:crosshair!important}body.cutting #cutBtn{background:#26404f;color:#fff}
 #fit[hidden],#copyFloor[hidden],#dropFloor[hidden]{display:none!important}
 /* Fon: pelan ambil hampir seluruh skrin. Bar bawah untuk ibu jari, menu untuk yang jarang guna, panel keluar bila dipanggil. */
 @media(max-width:720px),(orientation:landscape) and (max-height:520px){
@@ -58,11 +60,13 @@ aside section{display:none;margin:0}aside input:not([type=checkbox]){font-size:1
 body[data-sheet=props] aside,body[data-sheet=areas] aside,body[data-sheet=photos] aside{display:block}
 body[data-sheet=props] #props,body[data-sheet=areas] #areasBox,body[data-sheet=photos] #photos{display:block}
 #closeSheet{position:sticky;top:0;float:right;min-height:40px;background:#eef3f6;z-index:1}
+#cutBar{position:fixed;left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-width:none;height:58px;justify-content:space-between;border-radius:0;z-index:8}
 aside h2{line-height:40px;margin-bottom:10px}body.picked #props .row:last-child{display:none}#toast{bottom:70px}
 }
 @media(orientation:landscape) and (max-height:520px){
 body{padding:0 0 0 84px}header{flex-wrap:nowrap;padding:4px 8px}#house{flex:none;width:90px}#floors{order:2;flex:1 1 0;min-width:0;align-items:center}
 #add,#selbar{top:0!important;right:auto;width:84px;height:auto;flex-direction:column;border-top:0;border-right:1px solid #c9d1d6}
+#cutBar{top:0;right:auto;width:84px;height:auto;flex-direction:column;justify-content:center;padding:8px;text-align:center;font-size:13px}#cutBar button{width:100%;min-height:48px}
 #menu{left:92px;top:54px;grid-template-columns:1fr 1fr;width:min(420px,80vw)}
 aside{left:auto;top:52px;bottom:0;width:280px;max-height:none;border-radius:14px 0 0 0}#toast{bottom:10px}
 }
@@ -73,7 +77,7 @@ aside{left:auto;top:52px;bottom:0;width:280px;max-height:none;border-radius:14px
   <button id="menuBtn" aria-label="Menu">☰</button>
   <input id="house" size="12" aria-label="Nama rumah">
   <span id="floors"></span>
-  <span id="add"><button id="addBox">+ Kotak</button><button id="addDoor">+ Pintu</button><button id="addStair">+ Tangga</button><button class="phone" data-open="areas">Luas</button></span>
+  <span id="add"><button id="addBox">+ Kotak</button><button id="addDoor">+ Pintu</button><button id="addStair">+ Tangga</button><button id="cutBtn">Potong</button><button class="phone" data-open="areas">Luas</button></span>
   <button id="undo">Undur</button>
   <span class="gap"></span>
   <span id="menu"><button id="new">Baru</button><button id="sample">Contoh 3363</button>
@@ -84,7 +88,7 @@ aside{left:auto;top:52px;bottom:0;width:280px;max-height:none;border-radius:14px
 </header>
 <div id="warn" hidden>Browser ini tak dapat simpan pelan secara automatik. Tekan <b>Simpan kerja</b> selalu supaya pelan tak hilang.</div>
 <main>
-  <div id="wrap"><svg id="plan"></svg><button id="fit" hidden>Nampak semua</button><button id="copyFloor" class="phone" hidden></button></div>
+  <div id="wrap"><svg id="plan"></svg><button id="fit" hidden>Nampak semua</button><button id="copyFloor" class="phone" hidden></button><div id="cutBar"><span>Conteng garisan yang nak dibuang</span><button id="cutDone" class="on">Siap</button></div></div>
   <aside>
     <button id="closeSheet" class="phone">Tutup</button>
     <section id="props"></section>
@@ -119,7 +123,7 @@ const sample = () => ({house:'3363',unit:'m',floors:2,items:[
 
 let S, floor = 0, all = false, sel = null, undo = [];
 const valid = d => d && Array.isArray(d.items) && UNIT[d.unit] && d.items.every(b =>
-  ['bilik','pintu','tangga'].includes(b.kind) && Number.isInteger(b.floor) && b.floor>=0 && b.floor<MAXF && [b.x,b.y,b.w,b.h].every(Number.isFinite) && b.w>0 && b.h>0);
+  ['bilik','pintu','tangga','potong'].includes(b.kind) && Number.isInteger(b.floor) && b.floor>=0 && b.floor<MAXF && [b.x,b.y,b.w,b.h].every(Number.isFinite) && b.w>0 && b.h>0);
 let raw = null;
 try { raw = localStorage.pelan; S = JSON.parse(raw) } catch {}
 if (raw && !valid(S)) try { localStorage.pelanRosak = raw } catch {} // jangan buang data yang gagal dibaca
@@ -202,14 +206,14 @@ function openings(f) {
     return hor?{hor,at:d==='bawah'?b.y+b.h:b.y,a:b.x,b:b.x+b.w}:{hor,at:d==='kanan'?b.x+b.w:b.x,a:b.y,b:b.y+b.h} });
 }
 function walls(gs,f) {
-  const seg=[], out=[], doors=openings(f);
+  const seg=[], out=[], doors=[...openings(f),...S.items.filter(b=>b.floor===f&&b.kind==='potong').map(b=>({hor:b.hor,at:b.hor?b.y:b.x,a:b.hor?b.x:b.y,b:b.hor?b.x+b.w:b.y+b.h,tol:.012}))];
   for (const g of gs) for (const l of g.loops) l.forEach((p,n)=>{ const q=l[(n+1)%l.length], hor=p[1]===q[1], [a,b]=hor?[p[0],q[0]]:[p[1],q[1]];
     seg.push({hor,at:hor?p[1]:p[0],a:Math.min(a,b),b:Math.max(a,b),layer:g.type==='ext'?'EXT':'ASAL',dash:g.open,pr:g.type==='ext'?1:g.open?2:3}) });
   for (const hor of [true,false]) {
     const list=seg.filter(s=>s.hor===hor).sort((p,q)=>p.at-q.at);
     while (list.length) {
       const at=list[0].at, row=[]; while (list.length&&list[0].at-at<.012) row.push(list.shift());
-      const cut=doors.filter(d=>d.hor===hor&&Math.abs(d.at-at)<.06);
+      const cut=doors.filter(d=>d.hor===hor&&Math.abs(d.at-at)<(d.tol||.06));
       const xs=[...row,...cut].flatMap(s=>[s.a,s.b]).sort((p,q)=>p-q).filter((v,i,A)=>!i||v-A[i-1]>.002); let run=null;
       const flush=()=>{ if (run) out.push({t:'line',layer:run.layer,dash:run.dash,p:hor?[[run.a,at],[run.b,at]]:[[at,run.a],[at,run.b]]}); run=null };
       for (let i=0;i<xs.length-1;i++) {
@@ -324,7 +328,7 @@ function zoomAt(from,cx,cy,k) { // titik dunia `from` kekal di bawah titik skrin
 }
 function draw(fit=false) {
   plan.replaceChildren();
-  const items=all?[]:S.items.filter(b=>b.floor===floor), pages=all?sheet():[{sh:shapes(floor),dx:0}];
+  const items=all?[]:S.items.filter(b=>b.floor===floor&&b.kind!=='potong'), pages=all?sheet():[{sh:shapes(floor),dx:0}];
   if (fit||!view) fitView();
   $('fit').hidden=view.auto;
   plan.setAttribute('viewBox',[view.x,view.y,plan.clientWidth/view.k,plan.clientHeight/view.k].join(' '));
@@ -345,6 +349,8 @@ function draw(fit=false) {
   for (const b of order) {
     el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:b===sel?'#4da3ff':'#fff','fill-opacity':b===sel?.28:0,stroke:b===sel?'#4da3ff':'none','stroke-width':2,'vector-effect':'non-scaling-stroke'});
   }
+  if (cutting) for (const b of S.items) if (b.floor===floor&&b.kind==='potong') // bayang bahagian yang dah dibuang
+    el('line',{x1:b.x,y1:b.y,x2:b.hor?b.x+b.w:b.x,y2:b.hor?b.y:b.y+b.h,stroke:'#ffe08a','stroke-width':2,'stroke-opacity':.55,'stroke-dasharray':'2 6','vector-effect':'non-scaling-stroke'});
   tools=[];
   if (dragging) { // hijau = akan melekat pada bilik ini
     const h=dragging.kind!=='bilik'&&hostOf(dragging);
@@ -409,6 +415,7 @@ function resize(b,side,size,base=snapshot(b.floor)) {
   for (const i of base.keys()) if (i.kind!=='bilik') {
     const o=at(i), host=hosts.get(i);
     if (!host) continue;
+    if (i.kind==='potong' && host===b && i.hor===hor && Math.abs(hi(i)-hi(b))<.02 && Math.abs(lo(i)-lo(b))<.02) { i[s]=o[s]+delta; if (dir<0) i[p]=o[p]-delta; continue }
     const d=host!==b?shift.get(host):Math.abs(hi(i)-hi(b))<.06||Math.abs(lo(i)-hi(b))<.06?delta:delta<0?Math.min(0,hi(b)+delta-hi(i)):0;
     i[p]=o[p]+dir*d;
   }
@@ -437,7 +444,7 @@ function resizer(b,side,a) {
   const edge0=low?o[p]:o[p]+o[s], far=low?o[p]+o[s]:o[p];
   return {before, base, move(q){
     let v=edge0+q[p]-a[p], best=10/plan.getScreenCTM().a, t=null;
-    for (const [i,q0] of base) if (i!==b && i.kind!=='pintu') for (const k of [q0[p],q0[p]+q0[s]]) if (Math.abs(k-v)<best) { best=Math.abs(k-v); t=k }
+    for (const [i,q0] of base) if (i!==b && i.kind!=='pintu' && i.kind!=='potong') for (const k of [q0[p],q0[p]+q0[s]]) if (Math.abs(k-v)<best) { best=Math.abs(k-v); t=k }
     v=t??Math.round(v*20)/20; // lekat pada dinding, jika tidak bundar 5 cm
     v=low?Math.min(v,far-MIN):Math.max(v,far+MIN);
     resize(b,side,Math.abs(v-far),base); draw() }};
@@ -475,7 +482,9 @@ const SIDE=['bawah','kanan','atas','kiri','kiri','bawah','kanan','atas'];
 function hostOf(i, at=k=>k) {
   const o=at(i), mx=o.x+o.w/2, my=o.y+o.h/2, rs=rooms(i.floor), small=(k,l)=>at(k).w*at(k).h-at(l).w*at(l).h;
   const inn=rs.filter(k=>{ const q=at(k); return mx>q.x&&mx<q.x+q.w&&my>q.y&&my<q.y+q.h }).sort(small)[0];
-  if (inn || i.kind!=='pintu') return inn;
+  if (i.kind==='pintu' ? inn : i.kind!=='potong') return inn;
+  if (i.kind==='potong') { const P=i.hor?'x':'y', L=i.hor?'w':'h', Q=i.hor?'y':'x', T=i.hor?'h':'w'; // bahagian dinding yang dipotong ikut bilik pemilik dinding itu
+    return rs.filter(k=>{ const q=at(k); return Math.min(o[P]+o[L],q[P]+q[L])-Math.max(o[P],q[P])>.01&&(Math.abs(o[Q]-q[Q])<.012||Math.abs(o[Q]-q[Q]-q[T])<.012) }).sort(small)[0] }
   const d=SIDE[(i.rot||0)%8], near=(a,b)=>Math.abs(a-b)<.06;
   return rs.filter(k=>{ const q=at(k), inX=mx>q.x&&mx<q.x+q.w, inY=my>q.y&&my<q.y+q.h;
     return d==='bawah'?inX&&near(o.y+o.h,q.y):d==='atas'?inX&&near(o.y,q.y+q.h):d==='kanan'?inY&&near(o.x+o.w,q.x):inY&&near(o.x,q.x+q.w) }).sort(small)[0];
@@ -515,7 +524,7 @@ let dragging=null;
 // Hanya melekat pada kotak yang betul-betul dekat. Kalau tiada, kotak kekal di tempat dilepaskan.
 function snap(b, skip, px) {
   const tol=px/view.k, gap=(o,p,s)=>Math.max(o[p]-b[p]-b[s],b[p]-o[p]-o[s]);
-  const near=S.items.filter(o=>o!==b&&!skip.includes(o)&&o.floor===b.floor&&o.kind!=='pintu'&&gap(o,'x','w')<tol&&gap(o,'y','h')<tol);
+  const near=S.items.filter(o=>o!==b&&!skip.includes(o)&&o.floor===b.floor&&o.kind!=='pintu'&&o.kind!=='potong'&&gap(o,'x','w')<tol&&gap(o,'y','h')<tol);
   for (const [p,s] of [['x','w'],['y','h']]) {
     let best=tol, d=0;
     for (const o of near) for (const t of [o[p],o[p]+o[s]]) for (const v of [b[p],b[p]+b[s]])
@@ -548,12 +557,39 @@ function hit(p,touch) {
   const c=tools.filter(o=>o.t==='tepi').map(o=>({o,d:Math.hypot(p.x-o.x,p.y-o.y)})).sort((a,b)=>a.d-b.d)[0];
   if (c && c.d<(touch?20:15)*m) return c.o;
   if (all) { const g=sheet().find(o=>inside(o)); return g?{t:'tingkat',f:g.f}:{t:'kosong'} }
-  const its=S.items.filter(i=>i.floor===floor), min=(touch?28:14)*m;
+  const its=S.items.filter(i=>i.floor===floor&&i.kind!=='potong'), min=(touch?28:14)*m;
   const small=its.filter(i=>i.kind!=='bilik'&&inside(i,Math.max(0,(min-Math.min(i.w,i.h))/2))).sort((a,b)=>dist(a)-dist(b))[0];
   const b=small||its.filter(i=>i.kind==='bilik'&&inside(i)).sort((a,b)=>a.w*a.h-b.w*b.h)[0];
   return b?{t:'kotak',b}:{t:'kosong'};
 }
 const fingers=new Map(); let act=null, pinch=null, tapped=null;
+// ---------- Potong garisan ----------
+// Conteng merentas dinding: bahagian yang kena dibuang sampai ke simpang terdekat, seperti TRIM.
+let cutting=false;
+function setCut(on,draw_=true) { cutting=on; document.body.classList.toggle('cutting',on); if (on) { sel=null; all=false; sheetTo('') } if (draw_) render() }
+const wallSegs=()=>walls(groups(floor),floor).map(({p:[a,b]})=>{ const hor=a[1]===b[1]; return {hor,at:hor?a[1]:a[0],a:hor?a[0]:a[1],b:hor?b[0]:b[1]} });
+function pieceAt(segs,s,v) { // bahagian garisan s di antara dua simpang yang mengapit v
+  const nodes=[s.a,s.b,...segs.filter(o=>o.hor!==s.hor&&o.a<=s.at+.012&&o.b>=s.at-.012&&o.at>s.a+.012&&o.at<s.b-.012).map(o=>o.at)].sort((x,y)=>x-y);
+  for (let i=1;i<nodes.length;i++) if (v<=nodes[i]) return [nodes[i-1],nodes[i]];
+}
+function cutWalls(path,touch) {
+  const segs=wallSegs(), found=new Map(), take=(s,v)=>{ const q=pieceAt(segs,s,v); if (q) found.set([s.hor,s.at,...q].join(),{s,q}) };
+  if (path.length>1) for (let i=1;i<path.length;i++) { const p=path[i-1], q=path[i];
+    for (const s of segs) { const [p1,p2,q1,q2]=s.hor?[p.y,p.x,q.y,q.x]:[p.x,p.y,q.x,q.y]; if ((p1<=s.at)===(q1<=s.at)) continue;
+      const v=p2+(q2-p2)*(s.at-p1)/(q1-p1); if (v>s.a&&v<s.b) take(s,v) } }
+  else { // tekan sekali: garisan paling dekat, atau pulihkan bayang
+    const [p]=path, far=(touch?18:9)/view.k, d=s=>{ const c=s.hor?p.y:p.x, v=s.hor?p.x:p.y; return Math.hypot(c-s.at,Math.max(0,s.a-v,v-s.b)) };
+    const old=S.items.filter(b=>b.floor===floor&&b.kind==='potong').map(b=>({b,d:d({hor:b.hor,at:b.hor?b.y:b.x,a:b.hor?b.x:b.y,b:b.hor?b.x+b.w:b.y+b.h})})).sort((x,y)=>x.d-y.d)[0];
+    const s=segs.map(s=>({s,d:d(s)})).sort((x,y)=>x.d-y.d)[0];
+    if (old && old.d<far && (!s||old.d<=s.d)) { change(()=>S.items=S.items.filter(i=>i!==old.b)); toast('Garisan dipulihkan.'); return }
+    if (s && s.d<far) take(s.s,Math.min(s.s.b,Math.max(s.s.a,s.s.hor?p.x:p.y)));
+  }
+  if (!found.size) { draw(); toast('Tiada garisan dinding yang kena.','Okey',()=>{}); return }
+  change(()=>{ for (const {s,q:[a,b]} of found.values()) S.items.push({kind:'potong',name:'Potongan',floor,type:'asal',hor:s.hor,...(s.hor?{x:a,y:s.at,w:b-a,h:.001}:{x:s.at,y:a,w:.001,h:b-a})}) });
+  toast(`${found.size} garisan dibuang.`);
+}
+$('cutBtn').onclick=()=>setCut(!cutting); $('cutDone').onclick=()=>setCut(false);
+
 const cancelAct=()=>{ if (act?.job) { for (const [i,o] of act.job.base) Object.assign(i,o); act.job.undoRot?.() } act=null; dragging=null; draw() };
 const two=()=>{ const [a,b]=[...fingers.values()]; return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y))} };
 plan.onpointerdown=e=>{
@@ -563,13 +599,18 @@ plan.onpointerdown=e=>{
   tapped=null; fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try { plan.setPointerCapture(e.pointerId) } catch {}
   if (fingers.size===2) { cancelAct(); const m=two(); pinch={from:pt({clientX:m.x,clientY:m.y}),d:m.d,k:view.k} }
-  else if (fingers.size===1) { const touch=e.pointerType!=='mouse', p=pt(e); act={id:e.pointerId,x:e.clientX,y:e.clientY,p,touch,hit:hit(p,touch),job:null,moved:false} }
+  else if (fingers.size===1) { const touch=e.pointerType!=='mouse', p=pt(e); act={id:e.pointerId,x:e.clientX,y:e.clientY,p,touch,path:[p],hit:cutting?{t:'potong'}:hit(p,touch),job:null,moved:false} }
 };
 plan.onpointermove=e=>{
   if (!fingers.has(e.pointerId)) { if (e.pointerType==='mouse') { const h=hit(pt(e)); plan.style.cursor=h.t==='kotak'?'move':h.t==='nombor'||h.t==='tingkat'?'pointer':h.t==='tepi'?(h.side==='kiri'||h.side==='kanan'?'ew-resize':'ns-resize'):'grab' } return }
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if (pinch) { if (fingers.size===2) { const m=two(); zoomAt(pinch.from,m.x,m.y,pinch.k*m.d/pinch.d) } return }
   if (!act || act.id!==e.pointerId) return;
+  if (act.hit.t==='potong') {
+    if (!act.moved && Math.hypot(e.clientX-act.x,e.clientY-act.y)<(act.touch?8:4)) return;
+    if (!act.moved) act.line=el('polyline',{fill:'none',stroke:'#ffd23f','stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'});
+    act.moved=true; act.path.push(pt(e)); act.line.setAttribute('points',act.path.map(p=>p.x+','+p.y).join(' ')); return;
+  }
   if (!act.moved) {
     if (Math.hypot(e.clientX-act.x,e.clientY-act.y)<(act.touch?10:4)) return; // tekan sahaja tidak menggerakkan kotak
     act.moved=true; const h=act.hit;
@@ -582,6 +623,7 @@ plan.onpointerup=e=>{
   if (pinch) { if (!fingers.size) pinch=null; return }
   if (!act || act.id!==e.pointerId) return;
   const a=act; act=null; dragging=null;
+  if (a.hit.t==='potong') { cutWalls(a.path,a.touch); return }
   if (a.job) { undo.push(a.job.before); if (undo.length>100) undo.shift(); render() }
   else if (!a.moved) { if (a.hit.t==='nombor') tapped=a.hit; else if (a.hit.t==='kotak') { sel=a.hit.b; render() } else if (a.hit.t==='tingkat') goFloor(a.hit.f); else if (a.hit.t==='kosong') { sel=null; render() } }
 };
@@ -653,13 +695,13 @@ function props() {
 }
 async function del() {
   if (!sel || $('ask').open) return;
-  const b=sel, inside=contents(b); let gone=[b];
+  const b=sel, cuts=contents(b).filter(i=>i.kind==='potong'), inside=contents(b).filter(i=>i.kind!=='potong'); let gone=[b,...cuts];
   if (inside.length) {
     const a=await ask(`Padam ${b.name}?`,`Ada ${inside.length} benda di dalamnya (bilik, pintu atau tangga).`,[['semua','Padam sekali dengan isi','main'],['kotak','Padam kotak ini sahaja']]);
     if (!a || !S.items.includes(b)) return; if (a==='semua') gone.push(...inside);
   }
   backup(); change(()=>{ S.items=S.items.filter(i=>!gone.includes(i)); sel=null });
-  toast(gone.length>1?`${b.name} dan isinya dipadam.`:`${b.name} dipadam.`);
+  toast(gone.length>1+cuts.length?`${b.name} dan isinya dipadam.`:`${b.name} dipadam.`);
 }
 
 function areas() {
@@ -673,6 +715,8 @@ function areas() {
 }
 const goFloor=f=>{ all=false; floor=f; sel=null; render(true) };
 function render(fit=false) {
+  S.items=S.items.filter(i=>i.kind!=='potong'||hostOf(i)); // dinding dah tiada: buang potongannya
+  if (all && cutting) setCut(false,false);
   floor=Math.min(floor,S.floors-1); if (S.floors<2) all=false;
   const F=$('floors'), tab=(t,on,go)=>F.append(Object.assign(document.createElement('button'),{textContent:t,className:on?'on':'',onclick:go})), left=F.scrollLeft; F.replaceChildren();
   for (let f=0;f<S.floors;f++) tab(floorName(f),!all&&f===floor,()=>goFloor(f));
@@ -802,7 +846,7 @@ $('sDone').onclick=()=>{ sel=null; sheetTo(''); render() };
 $('copyFloor').onclick=copyFloor; $('dropFloor').onclick=dropFloor;
 
 // ---------- Butang ----------
-const addItem=b=>change(()=>{ all=false; const r=S.items.filter(i=>i.floor===floor);
+const addItem=b=>change(()=>{ all=false; if (cutting) setCut(false,false); const r=S.items.filter(i=>i.floor===floor);
   if (r.length) { b.x=Math.max(...r.map(i=>i.x+i.w))+.5; b.y=Math.min(...r.map(i=>i.y)) } S.items.push(sel=b) }, true);
 $('addBox').onclick=()=>addItem(R(freshName('Bilik'),floor,0,0,3,3));
 $('addDoor').onclick=()=>addItem(D(floor,0,0,.9,0));
@@ -822,7 +866,8 @@ $('pics').onchange=e=>{ $('photos').querySelectorAll('img').forEach(i=>{ URL.rev
   for (const f of e.target.files) $('photos').append(Object.assign(new Image(),{src:URL.createObjectURL(f),alt:f.name})) };
 addEventListener('keydown',e=>{
   if (/INPUT|SELECT/.test(e.target.tagName) || $('ask').open) return;
-  if (e.ctrlKey&&e.key==='z') { e.preventDefault(); $('undo').click() }
+  if (e.key==='Escape'&&cutting) setCut(false);
+  else if (e.ctrlKey&&e.key==='z') { e.preventDefault(); $('undo').click() }
   else if (e.key==='Delete') del();
   else if (sel&&e.key.startsWith('Arrow')) { e.preventDefault(); const d=e.shiftKey?.01:.1;
     change(()=>{ if (e.key==='ArrowLeft') sel.x-=d; if (e.key==='ArrowRight') sel.x+=d; if (e.key==='ArrowUp') sel.y-=d; if (e.key==='ArrowDown') sel.y+=d }) }
