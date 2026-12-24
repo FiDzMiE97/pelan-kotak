@@ -652,7 +652,7 @@ function hit(p,touch) {
   const b=small||its.filter(i=>i.kind==='bilik'&&inside(i)).sort((a,b)=>a.w*a.h-b.w*b.h)[0];
   return b?{t:'kotak',b}:{t:'kosong'};
 }
-const fingers=new Map(); let act=null, pinch=null, tapped=null;
+const fingers=new Map(); let act=null, pinch=null, tapped=null, lastTap=null, openBox=null;
 // ---------- Potong garisan ----------
 // Conteng merentas dinding: bahagian yang kena dibuang sampai ke simpang terdekat, seperti TRIM.
 let cutting=false;
@@ -688,7 +688,7 @@ plan.onpointerdown=e=>{
   if (e.button>0) return;
   if (e.isPrimary) { if (act?.job) cancelAct(); fingers.clear(); act=pinch=null }
   document.activeElement.blur(); // simpan medan yang sedang ditaip
-  tapped=null; fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  tapped=openBox=null; fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try { plan.setPointerCapture(e.pointerId) } catch {}
   if (fingers.size===2) { cancelAct(); const m=two(); pinch={from:pt({clientX:m.x,clientY:m.y}),d:m.d,k:view.k} }
   else if (fingers.size===1) { const touch=e.pointerType!=='mouse', p=pt(e); act={id:e.pointerId,x:e.clientX,y:e.clientY,p,touch,path:[p],hit:cutting?{t:'potong'}:hit(p,touch),job:null,moved:false} }
@@ -717,10 +717,17 @@ plan.onpointerup=e=>{
   const a=act; act=null; dragging=null;
   if (a.hit.t==='potong') { cutWalls(a.path,a.touch); return }
   if (a.job) { undo.push(a.job.before); if (undo.length>100) undo.shift(); render() }
-  else if (!a.moved) { if (a.hit.t==='nombor') tapped=a.hit; else if (a.hit.t==='kotak') { sel=a.hit.b; render() } else if (a.hit.t==='tingkat') goFloor(a.hit.f); else if (a.hit.t==='kosong') { sel=null; render() } }
+  else if (!a.moved) {
+    // Tekan dua kali pada kotak: buka Ubah. Tekanan kedua dikira walaupun kena nombor biru yang baru muncul di bawah jari.
+    const t=e.timeStamp, two=lastTap&&(!tour||TOUR[tour.i].dbl)&&t-lastTap.t<380&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<(a.touch?28:8)&&S.items.includes(lastTap.b);
+    if (two) { openBox=lastTap.b; lastTap=null; return } // dibuka pada 'click', supaya tekanan tidak terkena butang dalam panel
+    lastTap=a.hit.t==='kotak'?{t,x:e.clientX,y:e.clientY,b:a.hit.b}:null;
+    if (a.hit.t==='nombor') tapped=a.hit; else if (a.hit.t==='kotak') { sel=a.hit.b; render() } else if (a.hit.t==='tingkat') goFloor(a.hit.f); else if (a.hit.t==='kosong') { sel=null; render() } }
 };
 plan.onpointercancel=e=>{ if (!fingers.delete(e.pointerId)) return; if (pinch) { if (!fingers.size) pinch=null } else cancelAct() };
-plan.onclick=()=>{ if (tapped) { const t=tapped; tapped=null; openSize(t.b,t.s,t.g.getBoundingClientRect()) } };
+plan.onclick=()=>{
+  if (openBox) { sel=openBox; openBox=null; if (tour) tour.opened=true; render(); if (isPhone()) sheetTo('props'); else { const i=$('props').querySelector('input'); i?.focus(); i?.select() } return }
+  if (tapped) { const t=tapped; tapped=null; openSize(t.b,t.s,t.g.getBoundingClientRect()) } };
 plan.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 plan.addEventListener('wheel',e=>{ e.preventDefault(); if (!act) zoomAt(pt(e),e.clientX,e.clientY,view.k*Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.002)) },{passive:false});
 $('fit').onclick=()=>draw(true);
@@ -764,7 +771,7 @@ function props() {
     if (canCopyFloor()) add('button',{textContent:copyFloorText(),onclick:copyFloor},w);
     add('button',{textContent:'Buang '+floorName(floor).toLowerCase(),onclick:dropFloor},w);
   }
-  if (!sel) { add('small',{textContent:'Klik kotak, kemudian klik nombor biru atau tarik bulatan di tepinya untuk tukar saiz. Bilik sebelah akan tertolak atau tertarik sekali. Tarik kotak untuk gerakkan; semua yang ada di dalamnya ikut sekali. Dua jari atau roda tetikus untuk zoom. Kotak dengan nama dan warna sama akan bergabung.'}); return }
+  if (!sel) { add('small',{textContent:'Klik dua kali pada kotak untuk ubah nama dan ukuran. Atau klik sekali, kemudian klik nombor biru atau tarik bulatan di tepinya untuk tukar saiz. Bilik sebelah akan tertolak atau tertarik sekali. Tarik kotak untuk gerakkan; semua yang ada di dalamnya ikut sekali. Dua jari atau roda tetikus untuk zoom. Kotak dengan nama dan warna sama akan bergabung.'}); return }
   const b=sel, field=(label,value,set,o={})=>{ const l=add('label',{className:'f'}); add('span',{textContent:label},l);
     const i=add('input',{value,...o},l); i.onchange=()=>set(i.value); return i };
   const size=(label,value,set)=>field(label,value,v=>{ const n=parseFloat(v.replace(',','.')); if (n>0&&Number.isFinite(n)) change(()=>set(n)); else render() },{inputMode:'decimal'});
@@ -960,13 +967,17 @@ const q1=q=>document.querySelector(q), tabBtn=t=>[...$('floors').children].find(
 const R1=()=>rooms(0), theDoor=()=>S.items.find(i=>i.kind==='pintu'), busy=()=>!!(act||pinch||edit||fingers.size), cutsN=()=>S.items.filter(i=>i.kind==='potong').length;
 const touching=()=>{ const [a,b]=R1(); if (!a||!b) return false; const gx=Math.max(a.x-b.x-b.w,b.x-a.x-a.w), gy=Math.max(a.y-b.y-b.h,b.y-a.y-a.h); return Math.abs(Math.max(gx,gy))<.012&&Math.min(gx,gy)<-.1 };
 const needSel=(btn,phone)=>sel?(isPhone()?$(phone):propBtn(btn)):plan;
+const openPanel=n=>{ sel=R1()[n]; if (isPhone()) sheetTo('props') };
 const TOUR=[
   {t:'Jom belajar sambil buat',x:()=>'Kita bina satu rumah kecil bersama-sama. Ini pelan latihan sahaja, jadi pelan kau yang sebenar selamat.',next:'Mula'},
   {t:'Tambah bilik',x:()=>'Tekan + Kotak.',at:()=>$('addBox'),ok:()=>R1().length>0,show:()=>$('addBox').click()},
   {t:'Besarkan bilik',x:()=>edit?`Taip 6, kemudian tekan ${touchy?'ruang kosong':'Enter'}.`:sel?'Tekan nombor biru ↔ di atas kotak.':'Tekan kotak itu dulu.',go:()=>{ sel=R1()[0] },at:()=>plan,ok:()=>R1()[0].w>=4,show:()=>{ closeSize(); change(()=>resize(R1()[0],'kanan',6),true) }},
+  {t:'Buka panel Ubah',x:()=>`${touchy?'Tekan':'Klik'} dua kali pada kotak itu. Panel nama dan ukuran akan keluar.`,dbl:true,go:()=>{ sel=null; tour.opened=false },at:()=>plan,ok:()=>tour.opened,show:()=>{ sel=R1()[0]; tour.opened=true }},
+  {t:'Beri nama',x:()=>'Tukar nama, contohnya Kediaman, dan tekan Enter. Kalau nama dikosongkan, kotak itu tiada tulisan.',go:()=>openPanel(0),at:()=>q1('#props input'),ok:()=>R1()[0].hide||!/^Bilik/.test(R1()[0].name),show:()=>change(()=>{ R1()[0].name='Kediaman'; delete R1()[0].hide })},
+  {t:'Pilih cara kira luas',x:()=>'Ruang putih masuk jumlah bangunan utama. Tekan Kira luas, dan pilih "Masuk utama, tulis luas". Pilih Asingkan kalau tak mahu dikira sekali.',go:()=>openPanel(0),at:()=>q1('#props select'),ok:()=>!!R1()[0].luas,show:()=>change(()=>{ R1()[0].main=false; R1()[0].luas='show' })},
   {t:'Tambah satu bilik lagi',x:()=>'Tekan + Kotak sekali lagi.',go:()=>{ sel=null },at:()=>$('addBox'),ok:()=>R1().length>1,show:()=>$('addBox').click()},
-  {t:'Rapatkan dua bilik',x:()=>`Tarik Bilik 2 dengan ${touchy?'satu jari':'tetikus'} ke tepi Bilik 1, dan lepaskan. Dia akan melekat sendiri.`,go:()=>{ const [a,b]=R1(); if (!touching()) b.x=a.x+a.w+2; sel=b },at:()=>plan,ok:touching,show:()=>change(()=>{ const [a,b]=R1(); b.x=a.x+a.w; b.y=a.y },true)},
-  {t:'Jadikan extension',x:()=>!sel||sel.kind!=='bilik'?'Tekan Bilik 2 dulu.':isPhone()&&document.body.dataset.sheet!=='props'?'Tekan Ubah.':'Tekan Ext (merah). Garisan jadi merah putus-putus.',go:()=>{ sel=null },
+  {t:'Rapatkan dua bilik',x:()=>`Tarik ${R1()[1].name} dengan ${touchy?'satu jari':'tetikus'} ke tepi bilik pertama, dan lepaskan. Dia akan melekat sendiri.`,go:()=>{ const [a,b]=R1(); if (!touching()) b.x=a.x+a.w+2; sel=b },at:()=>plan,ok:touching,show:()=>change(()=>{ const [a,b]=R1(); b.x=a.x+a.w; b.y=a.y },true)},
+  {t:'Jadikan extension',dbl:true,x:()=>!sel||sel.kind!=='bilik'?`Tekan ${R1()[1].name} dulu.`:isPhone()&&document.body.dataset.sheet!=='props'?'Tekan Ubah, atau tekan dua kali pada kotak.':'Tekan Ext (merah). Garisan jadi merah putus-putus.',go:()=>{ sel=null },
     at:()=>!sel||sel.kind!=='bilik'?plan:isPhone()&&document.body.dataset.sheet!=='props'?q1('#selbar [data-open=props]'):propBtn('Ext (merah)'),ok:()=>R1().some(b=>b.type==='ext'),show:()=>change(()=>{ const b=R1()[1]; b.type='ext'; b.open=true })},
   {t:'Salin',x:()=>sel?'Tekan Salin. Isi di dalam bilik pun ikut disalin.':'Tekan mana-mana kotak dulu.',go:()=>{ sel=R1()[1] },at:()=>needSel('Salin','sCopy'),ok:()=>R1().length>tour.n,show:()=>{ sel=sel||R1()[1]; copySel() }},
   {t:'Padam',x:()=>sel?'Kita tak perlukan salinan itu. Tekan Padam.':'Tekan kotak salinan di kanan sekali dulu.',go:()=>{ sel=R1().at(-1) },at:()=>needSel('Padam','sDel'),ok:()=>R1().length<tour.n,show:()=>{ sel=R1().at(-1); del() }},
