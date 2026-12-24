@@ -282,10 +282,20 @@ const DIM={txt:.28,arrow:.2,gap:.07,bar:.16};
 // lift: ruang terlalu sempit untuk nombor, jadi nombor dinaikkan ke luar garisan (1 = paling dekat, 2 dan 3 berselang).
 const dimHalf=(s,hor)=>(hor?s.length*DIM.txt*.62:DIM.txt)/2+DIM.gap;
 const liftStep=(s,hor)=>hor?DIM.txt+.08:s.length*DIM.txt*.62+.12;
-function dimChain(c,hor,line,out) { // satu baris dim; pulangkan berapa jauh nombor yang dinaikkan
+// Ukuran yang dah ditulis pada baris yang lebih dekat tidak diulang. Bahagian yang tinggal dipadatkan ke baris yang masih kosong.
+function dimRows(gs,hor) {
+  const seen=[], rows=[], same=(a,b)=>Math.abs(a[0]-b[0])<.013&&Math.abs(a[1]-b[1])<.013;
+  for (const c of chains(gs,hor)) {
+    const segs=c.slice(1).map((b,i)=>[c[i],b]).filter(s=>!seen.some(o=>same(s,o))); if (!segs.length) continue; seen.push(...segs);
+    const free=rows.find(r=>segs.every(s=>r.every(o=>s[0]>o[1]-.013||s[1]<o[0]+.013)));
+    if (free) { free.push(...segs); free.sort((a,b)=>a[0]-b[0]) } else rows.push(segs);
+  }
+  return rows;
+}
+function dimChain(segs,hor,line,out) { // satu baris dim; pulangkan berapa jauh nombor yang dinaikkan
   const ends=[], B=DIM.bar; let far=0;
-  for (let i=1;i<c.length;i++) {
-    const [a,b]=[c[i-1],c[i]], s=num(b-a), half=hor?dimHalf(s,true):DIM.txt/2+.03, m=(a+b)/2; let lift=0;
+  for (const [a,b] of segs) {
+    const s=num(b-a), half=hor?dimHalf(s,true):DIM.txt/2+.03, m=(a+b)/2; let lift=0;
     if (b-a<2*(dimHalf(s,hor)+DIM.arrow)) { lift=1; while (lift<3 && m-half<(ends[lift]??-1e9)) lift++; ends[lift]=m+half; far=Math.max(far,lift*liftStep(s,hor)+.12) }
     out.push({t:'dim',layer:'DIMENSI',s,lift,p:hor?[[a,line+B],[b,line+B],[a,line],[b,line]]:[[line+B,a],[line+B,b],[line,a],[line,b]]});
   }
@@ -328,18 +338,38 @@ function shapes(f) {
   const rank = g => g.inside?3:g.type==='ext'?0:g.open?1:2; // garisan asal dilukis paling atas
   const gs = groups(f).sort((a,b)=>rank(a)-rank(b));
   const main=mainGroup(gs);
-  out.push(...walls(gs,f));
+  out.push(...walls(gs,f)); const far=[], taken=[];
   for (const g of gs) {
     if (g.items.every(b=>b.hide)) continue; // Nama dikosongkan: tiada tulisan langsung
     if (!g.best) continue;
-    const r=g.best, lines=[''], full=Math.min(.2, r.w*.92/(g.name.length*CW));
-    for (const w of g.name.toUpperCase().split(/\s+/)) {
-      const l=lines.at(-1); if (l && full<.16 && (l+' '+w).length*.2*CW>r.w*.9) lines.push(w); else lines[lines.length-1]=(l+' '+w).trim();
+    const r=g.best, living=g===main, area=living||g.type==='ext'||g.open||areaMode(g.items[0])!=='in'?[`(${m2(living?houseArea(f):g.area)})`]:[];
+    const fit=(W,H)=>{ // pecahkan nama kepada baris dan cari saiz terbesar untuk ruang W x H
+      const lines=[''], full=Math.min(.2, W*.92/(g.name.length*CW));
+      for (const w of g.name.toUpperCase().split(/\s+/)) {
+        const l=lines.at(-1); if (l && full<.16 && (l+' '+w).length*.2*CW>W*.9) lines.push(w); else lines[lines.length-1]=(l+' '+w).trim();
+      }
+      lines.push(...area); return {lines,h:Math.min(.2, W*.92/(Math.max(...lines.map(l=>l.length))*CW), H*.8/(lines.length*1.6))};
+    };
+    let t=fit(r.w,r.h), up=false; const v=fit(r.h,r.w); if (t.h<.16 && v.h>t.h*1.25) { t=v; up=true } // ruang sempit: tulisan menegak
+    if (t.h<.1) { far.push({r,lines:fit(9,9).lines}); continue } // masih terlalu kecil: tulis di tepi dengan garisan penunjuk
+    const n=t.lines.length, cx=r.x+r.w/2, cy=r.y+r.h/2, L=Math.max(...t.lines.map(l=>l.length))*t.h*.7; taken.push(up?[cx-n*t.h*.8,cy-L/2,cx+n*t.h*.8,cy+L/2]:[cx-L/2,cy-n*t.h*.8,cx+L/2,cy+n*t.h*.8]);
+    t.lines.forEach((l,i)=>{ const d=(i-(n-1)/2)*t.h*1.6; up?text('LABEL',l,cx+d,cy,t.h,90):text('LABEL',l,cx,cy+d,t.h) });
+  }
+  if (far.length) { // cari tempat kosong terdekat yang tidak terkena dinding, pintu, tangga atau tulisan lain
+    const P=gs.flatMap(g=>g.loops.flat()), lx=Math.min(...P.map(p=>p[0]))-.3, ty=Math.min(...P.map(p=>p[1]))-.2, by=Math.max(...P.map(p=>p[1]))+.35;
+    const wall=out.filter(o=>o.t==='line').map(({p:[a,b]})=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);
+    const solidBox=[...far.map(o=>[o.r.x,o.r.y,o.r.x+o.r.w,o.r.y+o.r.h]),...S.items.filter(b=>b.floor===f&&(b.kind==='pintu'||b.kind==='tangga')).map(b=>[b.x,b.y,b.x+b.w,b.y+b.h])];
+    const hitBox=(a,b,m=.06)=>a[0]-m<b[2]&&a[2]+m>b[0]&&a[1]-m<b[3]&&a[3]+m>b[1], h=.18;
+    for (const {r,lines} of far) {
+      const w=Math.max(...lines.map(l=>l.length))*h*.7, H=lines.length*h*1.6, cx=r.x+r.w/2, cy=r.y+r.h/2; let q=null;
+      for (let d=.4;d<12&&!q;d+=.25) for (const k of [0,-.5,.5,-1,1,-2,2]) for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        if (q) break; const x=cx+dx*(r.w/2+d+w/2)+(dy?k:0), y=cy+dy*(r.h/2+d+H/2)+(dx?k:0), b=[x-w/2,y-H/2,x+w/2,y+H/2];
+        if (b[0]>lx&&b[1]>ty&&b[3]<by&&![...wall,...solidBox,...taken].some(o=>hitBox(b,o))) q={x,y,b};
+      }
+      if (!q) continue;
+      taken.push(q.b); lines.forEach((l,i)=>text('LABEL',l,q.x,q.y+(i-(lines.length-1)/2)*h*1.6,h));
+      line('LABEL',cx,cy,Math.min(Math.max(cx,q.b[0]-.1),q.b[2]+.1),Math.min(Math.max(cy,q.b[1]-.1),q.b[3]+.1));
     }
-    const living = g===main;
-    if (living || g.type==='ext' || g.open || areaMode(g.items[0])!=='in') lines.push(`(${m2(living?houseArea(f):g.area)})`);
-    const h=Math.min(.2, r.w*.92/(Math.max(...lines.map(l=>l.length))*CW), r.h*.8/(lines.length*1.6));
-    lines.forEach((l,i)=>text('LABEL',l,r.x+r.w/2,r.y+r.h/2+(i-(lines.length-1)/2)*h*1.6,h));
   }
   for (const b of S.items.filter(b=>b.floor===f)) {
     const L=b.type==='ext'?'EXT':'ASAL';
@@ -355,8 +385,8 @@ function shapes(f) {
   }
   const all_=gs.flatMap(g=>g.loops.flat()), X=all_.map(p=>p[0]), Y=all_.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y);
   let gapY=y0-.6, gapX=x0-.8;
-  for (const c of chains(gs,true)) gapY-=.55+dimChain(c,true,gapY,out);
-  for (const c of chains(gs,false)) gapX-=1.1+dimChain(c,false,gapX,out);
+  for (const c of dimRows(gs,true)) gapY-=.55+dimChain(c,true,gapY,out);
+  for (const c of dimRows(gs,false)) gapX-=1.1+dimChain(c,false,gapX,out);
   text('LABEL',floorName(f).toUpperCase(),(x0+x1)/2,y1+.7,.25);
   return out;
 }
