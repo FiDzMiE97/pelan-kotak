@@ -64,7 +64,7 @@ header{flex-wrap:wrap;gap:6px;padding:6px 8px;flex:none}header>button,#floors bu
 #menu{position:fixed;left:8px;top:56px;width:min(270px,80vw);max-height:calc(100dvh - 70px);overflow:auto;padding:8px;gap:6px;background:#fff;border-radius:12px;box-shadow:0 8px 40px #0009;z-index:8}
 #menu>*{min-height:46px;text-align:left;font-size:16px}
 aside{position:fixed;left:0;right:0;bottom:58px;width:auto;max-height:52vh;border:0;border-radius:14px 14px 0 0;box-shadow:0 -6px 30px #0007;z-index:6;display:none}
-aside section{display:none;margin:0}aside input:not([type=checkbox]){font-size:16px;min-height:42px}aside .row button{min-height:44px}
+aside section{display:none;margin:0}aside input:not([type=checkbox]),aside select{font-size:16px;min-height:42px}aside select{width:100%;min-width:0}aside .row button{min-height:44px}
 body[data-sheet=props] aside,body[data-sheet=areas] aside,body[data-sheet=photos] aside{display:block}
 body[data-sheet=props] #props,body[data-sheet=areas] #areasBox,body[data-sheet=photos] #photos{display:block}
 #closeSheet{position:sticky;top:0;float:right;min-height:40px;background:#eef3f6;z-index:1}
@@ -145,6 +145,32 @@ S = valid(S) ? norm(S) : sample();
 const push = () => { undo.push(JSON.stringify(S)); if (undo.length>100) undo.shift() };
 const change = (fn, fit) => { push(); fn(); render(fit) };
 const num = v => (v*UNIT[S.unit][0]).toFixed(UNIT[S.unit][1]);
+const round2 = v => Math.round((v+1e-7)*100)/100; // .005 sentiasa naik, tanpa ralat titik apung
+// Bundarkan ukuran yang disimpan (1 cm dalam meter, 1 mm dalam unit lain), supaya luas dikira daripada nombor yang ditunjukkan.
+// Saiz kotak kekal seperti yang tertulis; tepi yang bercantum dialihkan bersama, jadi bilik kekal bercantum.
+function tidy() {
+  const k=S.unit==='m'?100:1000, q=v=>Math.round(v*k+(v<0?-1e-6:1e-6))/k, exact=v=>Math.abs(v*k-Math.round(v*k))<1e-6;
+  for (let f=0;f<S.floors;f++) {
+    const its=S.items.filter(i=>i.floor===f), rs=its.filter(i=>i.kind==='bilik').sort((a,b)=>b.w*b.h-a.w*a.h);
+    if (its.every(i=>[i.x,i.y,i.x+i.w,i.y+i.h].every(exact))) { for (const i of its) if (i.kind!=='potong') for (const p of ['x','y','w','h']) i[p]=q(i[p]); continue }
+    for (const [p,w] of [['x','w'],['y','h']]) {
+      const cs=[]; for (const v of rs.flatMap(i=>[i[p],i[p]+i[w]]).sort((a,b)=>a-b)) { const c=cs.at(-1); if (c&&v-c.v<.004) continue; cs.push({v,to:null}) }
+      const at=v=>cs.reduce((m,c)=>Math.abs(c.v-v)<Math.abs((m?.v??1e9)-v)?c:m,null), near=v=>{ const c=at(v); return c&&Math.abs(c.v-v)<.006?c.to:null };
+      const size=i=>Math.max(1/k,q(i[w])), left=rs.map(i=>({i,a:at(i[p]),b:at(i[p]+i[w])}));
+      while (left.length) { // mula dari kotak terbesar, kemudian ikut kotak yang bercantum dengannya
+        let n=left.findIndex(o=>o.a.to!==null||o.b.to!==null); if (n<0) n=0; const [o]=left.splice(n,1);
+        if (o.a.to===null&&o.b.to===null) o.a.to=q(o.a.v);
+        if (o.b.to===null) o.b.to=q(o.a.to+size(o.i)); else if (o.a.to===null) o.a.to=q(o.b.to-size(o.i));
+      }
+      for (const i of its) {
+        const a=i[p], b=i[p]+i[w], A=near(a), B=near(b);
+        if (i.kind==='bilik') { i[p]=A; i[w]=Math.max(1/k,q(B-A)) }
+        else if (i.kind==='potong') { if (i.hor===(p==='x')) { i[p]=A??q(a); i[w]=q((B??q(b))-i[p]) } else i[p]=A??q(a) }
+        else { const z=q(i[w]); i[p]=q(A??(B!==null?B-z:q(a))); i[w]=z }
+      }
+    }
+  }
+}
 const rooms = f => S.items.filter(b => b.floor===f && b.kind==='bilik');
 
 // Gabung kotak (tolak `minus`) -> luas, garis luar, dan segi empat terbesar untuk label.
@@ -207,17 +233,20 @@ function groups(f) {
 // Kotak yang menunjukkan luas seluruh bangunan asal pada satu tingkat. Hanya satu setiap tingkat, supaya jumlah tidak tertulis dua kali.
 // 1) pilihan pengguna (main), 2) nama bangunan utama, 3) nama ruang umum, tetapi hanya jika ia ruang terbesar.
 const MAIN=['BANGUNAN UTAMA','KEDIAMAN','RUMAH UTAMA','RUANG UTAMA','RUMAH ASAL','BANGUNAN ASAL','MAIN BUILDING','MAIN HOUSE'];
-const MAYBE=['RUMAH','BANGUNAN','KILANG','GUDANG','KEDAI','RUANG NIAGA','RUANG PERNIAGAAN','RUANG PEJABAT','PEJABAT','DEWAN','SURAU','MASJID','ASRAMA','HOTEL','RESTORAN','BENGKEL','WAREHOUSE','FACTORY','SHOP','OFFICE','RUANG TAMU','RUANG KELUARGA','RUANG MAKAN','LIVING ROOM','LIVING HALL','LIVING','HALL','MAIN HALL'];
+const MAYBE=['UTAMA','RUMAH','BANGUNAN','KILANG','GUDANG','KEDAI','RUANG NIAGA','RUANG PERNIAGAAN','RUANG PEJABAT','PEJABAT','DEWAN','SURAU','MASJID','ASRAMA','HOTEL','RESTORAN','BENGKEL','WAREHOUSE','FACTORY','SHOP','OFFICE','RUANG TAMU','RUANG KELUARGA','RUANG MAKAN','LIVING ROOM','LIVING HALL','LIVING','HALL','MAIN HALL'];
+// Cara kira luas setiap kotak asal: 'in' masuk bangunan utama, 'show' masuk utama dan ditulis juga, 'own' diasingkan dari utama.
+// Tanpa pilihan pengguna: solid masuk bangunan utama. Ruang terbuka (putus-putus) tidak pernah dikira dalam utama.
+const solid=b=>b.type==='asal'&&!b.open, areaMode=b=>b.luas||'in';
 function mainGroup(gs) {
-  const c=gs.filter(g=>g.type==='asal'&&!g.open&&!g.items.some(b=>b.main===false)).sort((a,b)=>b.area-a.area), nm=g=>g.name.toUpperCase().replace(/[^A-Z ]+/g,' ').replace(/\s+/g,' ').trim();
+  const c=gs.filter(g=>g.type==='asal'&&!g.open&&!g.items.some(b=>areaMode(b)==='own')&&!g.items.some(b=>b.main===false)).sort((a,b)=>b.area-a.area), nm=g=>g.name.toUpperCase().replace(/[^A-Z ]+/g,' ').replace(/\s+/g,' ').trim();
   const big=Math.max(0,...gs.filter(g=>g.type==='asal'&&!g.open).map(g=>g.area));
   const chosen=c.find(g=>g.items.some(b=>b.main)); if (chosen) return chosen;
   for (const n of MAIN) { const g=c.find(g=>nm(g).includes(n)); if (g) return g }
   return c.find(g=>g.area>big-.01&&MAYBE.includes(nm(g)));
 }
-const houseArea = f => region(rooms(f).filter(b=>b.type==='asal'&&!b.open)).area;
+const houseArea = f => { const a=rooms(f).filter(solid); return region(a.filter(b=>areaMode(b)!=='own'),a.filter(b=>areaMode(b)==='own')).area };
 const extArea = f => region(rooms(f).filter(b=>b.type==='ext'), rooms(f).filter(b=>b.type==='asal')).area;
-const m2 = a => a.toFixed(2)+' m²';
+const m2 = a => round2(a).toFixed(2)+' m²';
 
 // Dinding sebagai garisan tunggal: bahagian yang dikongsi dua bilik dilukis sekali (yang solid menang),
 // dan dinding terbuka di tempat ada pintu.
@@ -301,13 +330,14 @@ function shapes(f) {
   const main=mainGroup(gs);
   out.push(...walls(gs,f));
   for (const g of gs) {
+    if (g.items.every(b=>b.hide)) continue; // Nama dikosongkan: tiada tulisan langsung
     if (!g.best) continue;
     const r=g.best, lines=[''], full=Math.min(.2, r.w*.92/(g.name.length*CW));
     for (const w of g.name.toUpperCase().split(/\s+/)) {
       const l=lines.at(-1); if (l && full<.16 && (l+' '+w).length*.2*CW>r.w*.9) lines.push(w); else lines[lines.length-1]=(l+' '+w).trim();
     }
     const living = g===main;
-    if (living || g.type==='ext' || g.open) lines.push(`(${m2(living?houseArea(f):g.area)})`);
+    if (living || g.type==='ext' || g.open || areaMode(g.items[0])!=='in') lines.push(`(${m2(living?houseArea(f):g.area)})`);
     const h=Math.min(.2, r.w*.92/(Math.max(...lines.map(l=>l.length))*CW), r.h*.8/(lines.length*1.6));
     lines.forEach((l,i)=>text('LABEL',l,r.x+r.w/2,r.y+r.h/2+(i-(lines.length-1)/2)*h*1.6,h));
   }
@@ -739,11 +769,18 @@ function props() {
     const i=add('input',{value,...o},l); i.onchange=()=>set(i.value); return i };
   const size=(label,value,set)=>field(label,value,v=>{ const n=parseFloat(v.replace(',','.')); if (n>0&&Number.isFinite(n)) change(()=>set(n)); else render() },{inputMode:'decimal'});
   const u=UNIT[S.unit][0], un={m:'m',mm:'mm',ft:'kaki'}[S.unit];
-  if (b.kind==='bilik') field('Nama',b.name,v=>change(()=>b.name=v.trim()||'Bilik')).setAttribute('list','names');
+  if (b.kind==='bilik') { // kosong = tiada tulisan; nama asal masih disimpan untuk senarai luas
+    const i=field('Nama',b.hide?'':b.name,v=>change(()=>{ if (v.trim()) { b.name=v.trim(); delete b.hide } else (groups(b.floor).find(g=>g.items.includes(b))?.items||[b]).forEach(i=>i.hide=true) }),{placeholder:'Kosong: tiada tulisan'}); i.setAttribute('list','names'); }
+  if (b.kind==='bilik' && solid(b)) {
+    const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), now=mainGroup(gs)===g?'main':areaMode(b), l=add('label',{className:'f'}); add('span',{textContent:'Kira luas'},l);
+    const e=add('select',{},l); for (const [v,t] of [['main','Ruang utama (tulis jumlah)'],['in','Masuk utama'],['show','Masuk utama, tulis luas'],['own','Asingkan, tulis luas']]) add('option',{value:v,textContent:t,selected:v===now},e);
+    e.onchange=()=>change(()=>{ const v=e.value; if (v==='main') rooms(b.floor).forEach(i=>{ if (i.main) delete i.main });
+      g.items.forEach(i=>{ i.main=v==='main'; if (v==='main') delete i.luas; else i.luas=v }) });
+  }
   size(`Lebar (${un})`,num(b.w),n=>resize(b,'kanan',n/u));
   if (b.kind!=='pintu') size(`Panjang (${un})`,num(b.h),n=>resize(b,'bawah',n/u));
   if (b.kind==='bilik') {
-    size('Luas (m²)',(b.w*b.h).toFixed(2),n=>resize(b,'bawah',n/b.w));
+    size('Luas (m²)',round2(b.w*b.h).toFixed(2),n=>resize(b,'bawah',n/b.w));
     add('small',{textContent:'Tukar luas: lebar kekal, panjang dikira sendiri.'});
   }
   let row=add('div',{className:'row'});
@@ -752,10 +789,6 @@ function props() {
   if (b.kind==='bilik') {
     const chk=(k,t)=>{ const l=add('label',{className:'c'}); add('input',{type:'checkbox',checked:b[k],onchange:()=>change(()=>b[k]=!b[k])},l); l.append(t) };
     chk('open','Ruang terbuka (garisan putus)');
-    if (b.type==='asal' && !b.open) { // pilih kotak yang menunjukkan jumlah luas
-      const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), on=mainGroup(gs)===g, l=add('label',{className:'c'});
-      add('input',{type:'checkbox',checked:on,onchange:()=>change(()=>{ if (!on) rooms(b.floor).forEach(i=>{ if (i.main) delete i.main }); g.items.forEach(i=>i.main=!on) })},l); l.append('Tunjuk luas bangunan utama di sini');
-    }
   }
   row=add('div',{className:'row'});
   add('button',{textContent:'Pusing',onclick:rotateSel},row);
@@ -776,14 +809,16 @@ async function del() {
 function areas() {
   const T=$('areas'); T.replaceChildren();
   const row=(a,v,c='')=>{ const r=T.insertRow(); r.className=c; r.insertCell().textContent=a; r.insertCell().textContent=m2(v) };
-  let ext=0;
+  let ext=0; // jumlah baris yang dibundarkan, supaya sama dengan yang dicampur di kalkulator
   for (let f=0;f<S.floors;f++) { if (!rooms(f).length) continue; const t=floorName(f).toLowerCase();
-    row('Rumah asal, '+t,houseArea(f));
-    groups(f).filter(g=>g.open||g.type==='ext').forEach(g=>row(`${g.name}, ${t}${g.inside?' (dalam rumah, tak masuk jumlah)':''}`,g.area,g.type==='ext'?'ext':'')); ext+=extArea(f) }
+    const ha=houseArea(f), md=g=>solid(g)?areaMode(g.items[0]):'', mg=mainGroup(groups(f)); if (ha>.005) row('Rumah asal, '+t,ha);
+    groups(f).filter(g=>g.open||g.type==='ext'||md(g)==='own'||md(g)==='show'&&g.name!==mg?.name).forEach(g=>row(`${g.name}, ${t}${md(g)==='show'?' (dah termasuk)':''}${g.inside?' (dalam rumah, tak masuk jumlah)':''}`,g.area,g.type==='ext'?'ext':'')); const e=extArea(f), rows=groups(f).filter(g=>g.type==='ext'&&!g.inside), sum=rows.reduce((a,g)=>a+g.area,0);
+    ext+=Math.abs(sum-e)<.005?rows.reduce((a,g)=>a+round2(g.area),0):e }
   row('Jumlah ext',ext,'ext sum');
 }
 const goFloor=f=>{ all=false; floor=f; sel=null; render(true) };
 function render(fit=false) {
+  tidy();
   S.items=S.items.filter(i=>i.kind!=='potong'||hostOf(i)); // dinding dah tiada: buang potongannya
   if (all && cutting) setCut(false,false);
   floor=Math.min(floor,S.floors-1); if (S.floors<2) all=false;
@@ -874,7 +909,8 @@ function ask(title,text,buttons,cancel='Batal') {
     const no=add('button',{textContent:cancel,onclick:()=>end(null)});
     for (const [v,t,c] of buttons) add('button',{textContent:t,className:c||'',onclick:()=>end(v)});
     Q.append(no); Q.onclick=e=>{ if (e.target===Q) { const r=Q.getBoundingClientRect(); if (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) end(null) } };
-    Q.onclose=()=>done(null); Q.showModal(); no.focus();
+    Q.onclose=()=>{ if (!Q.open) done(null) }; // abaikan isyarat tutup yang lewat dari soalan sebelumnya
+    Q.showModal(); no.focus();
   });
 }
 let toastT;
