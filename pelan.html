@@ -192,7 +192,7 @@ function groups(f) {
   return [...m.values()].map(bs => {
     const full=region(bs), ext=bs[0].type==='ext', net=ext?region(bs,asal).area:full.area, inside=ext&&net<.01;
     const small=[...m.values()].filter(o=>o!==bs&&size(o)<size(bs)).flat(); // label mengelak kotak kecil di dalamnya
-    return {name:bs[0].name,type:bs[0].type,open:bs[0].open,loops:full.loops,area:inside?full.area:net,inside,best:region(bs,small).best||full.best};
+    return {name:bs[0].name,type:bs[0].type,open:bs[0].open,items:bs,loops:full.loops,area:inside?full.area:net,inside,best:region(bs,small).best||full.best};
   });
 }
 const houseArea = f => region(rooms(f).filter(b=>b.type==='asal'&&!b.open)).area;
@@ -206,18 +206,19 @@ function openings(f) {
     return hor?{hor,at:d==='bawah'?b.y+b.h:b.y,a:b.x,b:b.x+b.w}:{hor,at:d==='kanan'?b.x+b.w:b.x,a:b.y,b:b.y+b.h} });
 }
 function walls(gs,f) {
-  const seg=[], out=[], doors=[...openings(f),...S.items.filter(b=>b.floor===f&&b.kind==='potong').map(b=>({hor:b.hor,at:b.hor?b.y:b.x,a:b.hor?b.x:b.y,b:b.hor?b.x+b.w:b.y+b.h,tol:.012}))];
+  const seg=[], out=[], doors=openings(f), cuts=S.items.filter(b=>b.floor===f&&b.kind==='potong').map(b=>({own:b.own,hor:b.hor,at:b.hor?b.y:b.x,a:b.hor?b.x:b.y,b:b.hor?b.x+b.w:b.y+b.h}));
   for (const g of gs) for (const l of g.loops) l.forEach((p,n)=>{ const q=l[(n+1)%l.length], hor=p[1]===q[1], [a,b]=hor?[p[0],q[0]]:[p[1],q[1]];
-    seg.push({hor,at:hor?p[1]:p[0],a:Math.min(a,b),b:Math.max(a,b),layer:g.type==='ext'?'EXT':'ASAL',dash:g.open,pr:g.type==='ext'?1:g.open?2:3}) });
+    seg.push({hor,at:hor?p[1]:p[0],a:Math.min(a,b),b:Math.max(a,b),boxes:g.items,layer:g.type==='ext'?'EXT':'ASAL',dash:g.open,pr:g.type==='ext'?1:g.open?2:3}) });
   for (const hor of [true,false]) {
     const list=seg.filter(s=>s.hor===hor).sort((p,q)=>p.at-q.at);
     while (list.length) {
       const at=list[0].at, row=[]; while (list.length&&list[0].at-at<.012) row.push(list.shift());
-      const cut=doors.filter(d=>d.hor===hor&&Math.abs(d.at-at)<(d.tol||.06));
-      const xs=[...row,...cut].flatMap(s=>[s.a,s.b]).sort((p,q)=>p-q).filter((v,i,A)=>!i||v-A[i-1]>.002); let run=null;
+      const cut=doors.filter(d=>d.hor===hor&&Math.abs(d.at-at)<.06), gone=cuts.filter(d=>d.hor===hor&&Math.abs(d.at-at)<.025);
+      const xs=[...row,...cut,...gone].flatMap(s=>[s.a,s.b]).sort((p,q)=>p-q).filter((v,i,A)=>!i||v-A[i-1]>.002); let run=null;
       const flush=()=>{ if (run) out.push({t:'line',layer:run.layer,dash:run.dash,p:hor?[[run.a,at],[run.b,at]]:[[at,run.a],[at,run.b]]}); run=null };
       for (let i=0;i<xs.length-1;i++) {
-        const m=(xs[i]+xs[i+1])/2, on=s=>m>s.a&&m<s.b, top=cut.some(on)?null:row.filter(on).sort((p,q)=>q.pr-p.pr)[0];
+        const m=(xs[i]+xs[i+1])/2, on=s=>m>s.a&&m<s.b, trimmed=s=>{ const own=s.boxes.filter(k=>onEdge(k,hor,s.at,m-.001,m+.001)||onEdge(k,hor,s.at,xs[i],xs[i+1])); return own.length>0&&own.every(k=>gone.some(c=>c.own===k.id&&on(c))) },
+          top=cut.some(on)?null:row.filter(s=>on(s)&&!trimmed(s)).sort((p,q)=>q.pr-p.pr)[0];
         if (run && top && run.layer===top.layer && run.dash===top.dash) run.b=xs[i+1];
         else { flush(); if (top) run={layer:top.layer,dash:top.dash,a:xs[i],b:xs[i+1]} }
       }
@@ -415,7 +416,7 @@ function resize(b,side,size,base=snapshot(b.floor)) {
   for (const i of base.keys()) if (i.kind!=='bilik') {
     const o=at(i), host=hosts.get(i);
     if (!host) continue;
-    if (i.kind==='potong' && host===b && i.hor===hor && Math.abs(hi(i)-hi(b))<.02 && Math.abs(lo(i)-lo(b))<.02) { i[s]=o[s]+delta; if (dir<0) i[p]=o[p]-delta; continue }
+    if (i.kind==='potong' && host===b && i.hor===hor && Math.abs(hi(i)-hi(b))<.02) { i[s]=o[s]+delta; if (dir<0) i[p]=o[p]-delta; continue }
     const d=host!==b?shift.get(host):Math.abs(hi(i)-hi(b))<.06||Math.abs(lo(i)-hi(b))<.06?delta:delta<0?Math.min(0,hi(b)+delta-hi(i)):0;
     i[p]=o[p]+dir*d;
   }
@@ -478,13 +479,35 @@ addEventListener('pointerdown',e=>{ if (edit && !$('pop').contains(e.target)) cl
 const pt=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(plan.getScreenCTM().inverse());
 // Pintu dan tangga melekat pada bilik di tempat ia dilepaskan: bilik yang mengandungi titik tengahnya,
 // atau untuk pintu yang membuka ke luar, bilik yang dindingnya disentuh.
+// Potongan dimiliki oleh satu kotak (own = id kotak), jadi kotak lain yang menyentuh tempat itu tetap nampak.
+// onEdge: bahagian [a,b] yang terletak pada sisi kotak q, atau null.
+function onEdge(q,hor,at,a,b) {
+  const [P,L,Q,T]=hor?['x','w','y','h']:['y','h','x','w'];
+  if (Math.abs(at-q[Q])>.012&&Math.abs(at-q[Q]-q[T])>.012) return null;
+  const lo=Math.max(a,q[P]), hi=Math.min(b,q[P]+q[L]); return hi-lo>.01?[lo,hi]:null;
+}
+const newId=()=>1+Math.max(0,...S.items.map(i=>i.id||0));
+function fixCuts() { // versi pertama Potong tiada pemilik
+  const old=S.items.filter(i=>i.kind==='potong'&&!i.own); if (!old.length) return;
+  S.items=S.items.filter(i=>!old.includes(i)); for (const o of old) addCut(o.floor,o.hor,o.hor?o.y:o.x,o.hor?o.x:o.y,o.hor?o.x+o.w:o.y+o.h);
+}
+function addCut(f,hor,at,a,b) {
+  for (const k of rooms(f)) { const e=onEdge(k,hor,at,a,b); if (!e) continue; if (!k.id) k.id=newId();
+    const [lo,hi]=e; S.items.push({kind:'potong',name:'Potongan',floor:f,type:'asal',own:k.id,hor,...(hor?{x:lo,y:at,w:hi-lo,h:.001}:{x:at,y:lo,w:.001,h:hi-lo})}) }
+}
+// Selepas menyalin: kotak baru dapat id sendiri dan potongannya ikut.
+function freshIds(list) {
+  const map=new Map(); let n=newId();
+  for (const i of list) if (i.kind==='bilik'&&i.id) { map.set(i.id,n); i.id=n++ }
+  for (const i of list) if (i.kind==='potong') i.own=map.get(i.own);
+  return list;
+}
 const SIDE=['bawah','kanan','atas','kiri','kiri','bawah','kanan','atas'];
 function hostOf(i, at=k=>k) {
   const o=at(i), mx=o.x+o.w/2, my=o.y+o.h/2, rs=rooms(i.floor), small=(k,l)=>at(k).w*at(k).h-at(l).w*at(l).h;
   const inn=rs.filter(k=>{ const q=at(k); return mx>q.x&&mx<q.x+q.w&&my>q.y&&my<q.y+q.h }).sort(small)[0];
   if (i.kind==='pintu' ? inn : i.kind!=='potong') return inn;
-  if (i.kind==='potong') { const P=i.hor?'x':'y', L=i.hor?'w':'h', Q=i.hor?'y':'x', T=i.hor?'h':'w'; // bahagian dinding yang dipotong ikut bilik pemilik dinding itu
-    return rs.filter(k=>{ const q=at(k); return Math.min(o[P]+o[L],q[P]+q[L])-Math.max(o[P],q[P])>.01&&(Math.abs(o[Q]-q[Q])<.012||Math.abs(o[Q]-q[Q]-q[T])<.012) }).sort(small)[0] }
+  if (i.kind==='potong') return rs.find(k=>k.id===i.own&&onEdge(at(k),i.hor,i.hor?o.y:o.x,i.hor?o.x:o.y,i.hor?o.x+o.w:o.y+o.h));
   const d=SIDE[(i.rot||0)%8], near=(a,b)=>Math.abs(a-b)<.06;
   return rs.filter(k=>{ const q=at(k), inX=mx>q.x&&mx<q.x+q.w, inY=my>q.y&&my<q.y+q.h;
     return d==='bawah'?inX&&near(o.y+o.h,q.y):d==='atas'?inX&&near(o.y,q.y+q.h):d==='kanan'?inY&&near(o.x+o.w,q.x):inY&&near(o.x,q.x+q.w) }).sort(small)[0];
@@ -516,9 +539,10 @@ function copyItem(b) {
   if (b.kind!=='bilik') { sel={...b,x:b.x+.3,y:b.y+.3}; S.items.push(sel); return }
   const src=[b,...contents(b)], keys=src.map(i=>i.kind==='bilik'?mergeKey(i):''), names=new Map();
   const dx=Math.max(...S.items.filter(i=>i.floor===b.floor).map(i=>i.x+i.w))+1-b.x;
-  src.forEach((i,n)=>{ const c={...i,x:i.x+dx};
+  const made=[]; src.forEach((i,n)=>{ const c={...i,x:i.x+dx}; made.push(c);
     if (i.kind==='bilik') { if (!names.has(keys[n])) names.set(keys[n],freshName(i.name)); c.name=names.get(keys[n]) } // bentuk L kekal bergabung
     S.items.push(c); if (!n) sel=c });
+  freshIds(made);
 }
 let dragging=null;
 // Hanya melekat pada kotak yang betul-betul dekat. Kalau tiada, kotak kekal di tempat dilepaskan.
@@ -569,7 +593,9 @@ let cutting=false;
 function setCut(on,draw_=true) { cutting=on; document.body.classList.toggle('cutting',on); if (on) { sel=null; all=false; sheetTo('') } if (draw_) render() }
 const wallSegs=()=>walls(groups(floor),floor).map(({p:[a,b]})=>{ const hor=a[1]===b[1]; return {hor,at:hor?a[1]:a[0],a:hor?a[0]:a[1],b:hor?b[0]:b[1]} });
 function pieceAt(segs,s,v) { // bahagian garisan s di antara dua simpang yang mengapit v
-  const nodes=[s.a,s.b,...segs.filter(o=>o.hor!==s.hor&&o.a<=s.at+.012&&o.b>=s.at-.012&&o.at>s.a+.012&&o.at<s.b-.012).map(o=>o.at)].sort((x,y)=>x-y);
+  const nodes=[s.a,s.b,...segs.filter(o=>o.hor!==s.hor&&o.a<=s.at+.012&&o.b>=s.at-.012).map(o=>o.at),
+    ...S.items.filter(t=>t.floor===floor&&t.kind==='tangga'&&(s.hor?t.y<=s.at+.03&&t.y+t.h>=s.at-.03:t.x<=s.at+.03&&t.x+t.w>=s.at-.03)).flatMap(t=>s.hor?[t.x,t.x+t.w]:[t.y,t.y+t.h])] // tangga yang kena dinding
+    .filter(v=>v===s.a||v===s.b||v>s.a+.012&&v<s.b-.012).sort((x,y)=>x-y);
   for (let i=1;i<nodes.length;i++) if (v<=nodes[i]) return [nodes[i-1],nodes[i]];
 }
 function cutWalls(path,touch) {
@@ -581,11 +607,11 @@ function cutWalls(path,touch) {
     const [p]=path, far=(touch?18:9)/view.k, d=s=>{ const c=s.hor?p.y:p.x, v=s.hor?p.x:p.y; return Math.hypot(c-s.at,Math.max(0,s.a-v,v-s.b)) };
     const old=S.items.filter(b=>b.floor===floor&&b.kind==='potong').map(b=>({b,d:d({hor:b.hor,at:b.hor?b.y:b.x,a:b.hor?b.x:b.y,b:b.hor?b.x+b.w:b.y+b.h})})).sort((x,y)=>x.d-y.d)[0];
     const s=segs.map(s=>({s,d:d(s)})).sort((x,y)=>x.d-y.d)[0];
-    if (old && old.d<far && (!s||old.d<=s.d)) { change(()=>S.items=S.items.filter(i=>i!==old.b)); toast('Garisan dipulihkan.'); return }
+    if (old && old.d<far && (!s||old.d<=s.d)) { const o=old.b, P=o.hor?'x':'y', L=o.hor?'w':'h', Q=o.hor?'y':'x'; change(()=>S.items=S.items.filter(i=>!(i.kind==='potong'&&i.floor===floor&&i.hor===o.hor&&Math.abs(i[Q]-o[Q])<.025&&Math.min(i[P]+i[L],o[P]+o[L])-Math.max(i[P],o[P])>.01))); toast('Garisan dipulihkan.'); return }
     if (s && s.d<far) take(s.s,Math.min(s.s.b,Math.max(s.s.a,s.s.hor?p.x:p.y)));
   }
   if (!found.size) { draw(); toast('Tiada garisan dinding yang kena.','Okey',()=>{}); return }
-  change(()=>{ for (const {s,q:[a,b]} of found.values()) S.items.push({kind:'potong',name:'Potongan',floor,type:'asal',hor:s.hor,...(s.hor?{x:a,y:s.at,w:b-a,h:.001}:{x:s.at,y:a,w:.001,h:b-a})}) });
+  change(()=>{ for (const {s,q:[a,b]} of found.values()) addCut(floor,s.hor,s.at,a,b) });
   toast(`${found.size} garisan dibuang.`);
 }
 $('cutBtn').onclick=()=>setCut(!cutting); $('cutDone').onclick=()=>setCut(false);
@@ -642,7 +668,7 @@ new ResizeObserver(()=>{ // fon diputar: tunjuk semula seluruh pelan. Papan keku
 const below=()=>S.items.filter(b=>b.floor===floor-1&&b.type==='asal'&&!b.open);
 const canCopyFloor=()=>!all&&floor>0&&!S.items.some(b=>b.floor===floor)&&below().length>0;
 const copyFloorText=()=>'Salin dari '+floorName(floor-1).toLowerCase();
-const copyFloor=()=>change(()=>S.items.push(...below().map(b=>({...b,floor}))),true);
+const copyFloor=()=>change(()=>S.items.push(...freshIds(below().filter(b=>b.kind!=='potong'||below().includes(hostOf(b))).map(b=>({...b,floor})))),true);
 async function dropFloor() {
   const at=floor, n=S.items.filter(b=>b.floor===at).length, name=floorName(at);
   if (n && !await ask(`Buang ${name.toLowerCase()}?`,`Ada ${n} benda dilukis pada tingkat ini.`,[['ya','Buang tingkat ini','main']])) return;
@@ -827,7 +853,7 @@ $('old').onclick=async()=>{
   const a=await ask('Pelan lama',l.length?'Pilih satu untuk dibuka semula. Pelan sekarang akan disimpan dalam senarai ini juga.':'Belum ada pelan lama. Salinan dibuat sendiri sebelum pelan diganti atau sesuatu dipadam.',
     l.map((b,n)=>[n+1,`${String(b.d.house||'').trim()||'Tanpa nama'} - ${when(b.t)} - ${b.d.items.length} benda`]),l.length?'Batal':'Tutup');
   if (!a) return;
-  backup(); change(()=>{ S=norm(l[a-1].d); S.house=String(S.house||''); sel=null; floor=0; all=false },true); toast('Pelan lama dibuka semula.');
+  backup(); change(()=>{ S=norm(l[a-1].d); fixCuts(); S.house=String(S.house||''); sel=null; floor=0; all=false },true); toast('Pelan lama dibuka semula.');
 };
 
 // ---------- Bar dan panel fon ----------
@@ -860,7 +886,7 @@ $('save').onclick=()=>saveFile('json',JSON.stringify(S,null,1));
 $('dxf').onclick=()=>saveFile('dxf',dxf());
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if (!f) return;
-  try { const d=JSON.parse(await f.text()); if (!valid(d)) throw 0; d.house=String(d.house||''); d.items.forEach(b=>b.name=String(b.name)); await replacePlan('Buka fail ini?',()=>{ S=norm(d); sel=null; floor=0; all=false }) }
+  try { const d=JSON.parse(await f.text()); if (!valid(d)) throw 0; d.house=String(d.house||''); d.items.forEach(b=>b.name=String(b.name)); await replacePlan('Buka fail ini?',()=>{ S=norm(d); fixCuts(); sel=null; floor=0; all=false }) }
   catch { alert('Fail ini bukan fail kerja Pelan Kotak.') } };
 $('pics').onchange=e=>{ $('photos').querySelectorAll('img').forEach(i=>{ URL.revokeObjectURL(i.src); i.remove() });
   for (const f of e.target.files) $('photos').append(Object.assign(new Image(),{src:URL.createObjectURL(f),alt:f.name})) };
@@ -872,7 +898,7 @@ addEventListener('keydown',e=>{
   else if (sel&&e.key.startsWith('Arrow')) { e.preventDefault(); const d=e.shiftKey?.01:.1;
     change(()=>{ if (e.key==='ArrowLeft') sel.x-=d; if (e.key==='ArrowRight') sel.x+=d; if (e.key==='ArrowUp') sel.y-=d; if (e.key==='ArrowDown') sel.y+=d }) }
 });
-backup(); // salinan pelan dari sesi lepas
+fixCuts(); backup(); // salinan pelan dari sesi lepas
 render(true);
 </script>
 </body>
