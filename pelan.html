@@ -40,12 +40,14 @@ header{flex-wrap:nowrap;flex:none}header>*{flex:none}#menuBtn{order:1;font-size:
 aside section{margin-bottom:14px}#wrap #copyFloor{position:absolute;left:50%;top:58%;transform:translateX(-50%);white-space:nowrap}
 #cutBar{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;width:max-content;max-width:96%;padding:6px 6px 6px 14px;background:#ffe08a;border-radius:10px;box-shadow:0 4px 16px #0008}
 #cutBar button{min-height:40px}body:not(.cutting) #cutBar{display:none}body.cutting #plan{cursor:crosshair!important}body.cutting #cutBtn{background:#26404f;color:#fff}
-#tour{position:fixed;inset:0;z-index:20;overflow:hidden}#tour[hidden]{display:none}
-#tourHole{position:absolute;border:3px solid #ffd23f;border-radius:10px;box-shadow:0 0 0 9999px #000a;pointer-events:none}
-#tourHole.none{border:0;width:0;height:0;left:50%;top:50%}
-#tourCard{position:absolute;width:min(350px,calc(100vw - 20px));max-height:calc(100% - 20px);overflow:auto;padding:16px;background:#fff;border-radius:14px;box-shadow:0 8px 40px #000a}
-#tourCard h2{margin:2px 0 6px;font-size:17px}#tourCard p{margin:0 0 12px;line-height:1.45;font-size:15px}#tourCard small{display:block}
-#tourCard div{display:flex;gap:8px}#tourCard button{min-height:44px;flex:1;padding:6px 8px}#tourCard button[hidden]{display:none}
+#tour{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none}#tour[hidden]{display:none}
+#tourHole{position:absolute;border:3px solid #ffd23f;border-radius:10px;box-shadow:0 0 0 9999px #0009}#tourHole.none{border:0;width:0;height:0;left:50%;top:50%}
+#tour i{position:absolute;pointer-events:auto}
+#tourCard{position:absolute;pointer-events:auto;width:min(330px,calc(100vw - 16px));max-height:calc(100% - 16px);overflow:auto;padding:12px 14px;background:#fff;border-radius:14px;box-shadow:0 8px 40px #000a}
+#tourBar{height:5px;border-radius:3px;background:#e3e8eb;margin-bottom:8px;overflow:hidden}#tourBar b{display:block;height:100%;background:#2e9e5b;transition:width .3s}
+#tourCard h2{margin:0 0 4px;font-size:16px}#tourCard p{margin:0 0 10px;line-height:1.4;font-size:15px}#tourCard.done{background:#d9f5e3}
+#tourCard .btns{display:flex;gap:8px}#tourCard button{min-height:42px;flex:1;padding:4px 8px}#tourCard button[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#tourBar b{transition:none}}
 #fit[hidden],#copyFloor[hidden],#dropFloor[hidden]{display:none!important}
 /* Fon: pelan ambil hampir seluruh skrin. Bar bawah untuk ibu jari, menu untuk yang jarang guna, panel keluar bila dipanggil. */
 @media(max-width:720px),(orientation:landscape) and (max-height:520px){
@@ -103,7 +105,7 @@ aside{left:auto;top:52px;bottom:0;width:280px;max-height:none;border-radius:14px
   </aside>
 </main>
 <div id="selbar" class="phone"><button data-open="props">Ubah</button><button id="sRot">Pusing</button><button id="sCopy">Salin</button><button id="sDel">Padam</button><button id="sDone">Siap</button></div>
-<div id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden><div id="tourHole"></div><div id="tourCard"><small id="tourNo"></small><h2 id="tourTitle"></h2><p id="tourText"></p><div><button id="tourSkip">Langkau</button><button id="tourBack">Kembali</button><button id="tourNext" class="on">Seterusnya</button></div></div></div>
+<div id="tour" role="region" aria-label="Latihan" hidden><div id="tourHole"></div><i></i><i></i><i></i><i></i><div id="tourCard"><div id="tourBar"><b></b></div><div aria-live="polite"><h2 id="tourTitle"></h2><p id="tourText"></p></div><div class="btns"><button id="tourSkip">Langkau</button><button id="tourShow">Tunjukkan</button><button id="tourNext" class="on">Seterusnya</button></div></div></div>
 <dialog id="ask"></dialog><div id="toast" hidden><span id="msg"></span><button id="tundo">Undur</button></div>
 <div id="pop" hidden><button id="less" aria-label="Kecilkan">−</button><input id="val" inputmode="decimal" aria-label="Saiz"><button id="more" aria-label="Besarkan">+</button></div>
 <input id="file" type="file" accept=".json" hidden>
@@ -128,7 +130,7 @@ const sample = () => ({house:'3363',unit:'m',floors:2,items:[
   T(1,0,4.27,1,3.75), D(1,2.4,-.55,.55,5), D(1,3.15,-.55,.55,0), D(1,2.3,2.82,.75,5), D(1,3.1,3.52,.75,0), D(1,2.35,7.37,.65,5)
 ]});
 
-let S, floor = 0, all = false, sel = null, undo = [];
+let tour = null, S, floor = 0, all = false, sel = null, undo = [];
 const valid = d => d && Array.isArray(d.items) && UNIT[d.unit] && d.items.every(b =>
   ['bilik','pintu','tangga','potong'].includes(b.kind) && Number.isInteger(b.floor) && b.floor>=0 && b.floor<MAXF && [b.x,b.y,b.w,b.h].every(Number.isFinite) && b.w>0 && b.h>0);
 let raw = null;
@@ -326,7 +328,7 @@ const COL={ASAL:'#fff',EXT:'#ff4b42',LABEL:'#e8edf0',DIMENSI:'#e8edf0'};
 // view: titik dunia di penjuru kiri atas dan skala (piksel semeter). Hanya berubah bila pengguna zoom, gerakkan, atau tekan Nampak semua.
 let view=null;
 function fitView() {
-  const pg=sheet(), i=all?pg:[...S.items.filter(b=>b.floor===floor),...pg.filter(o=>o.f===floor).map(o=>({...o,x:o.x-o.dx}))], b=i.length?i:[{x:0,y:0,w:8,h:8}], W=plan.clientWidth||1, H=plan.clientHeight||1, M=.4;
+  const pg=sheet(), i=all?pg:[...S.items.filter(b=>b.floor===floor),...pg.filter(o=>o.f===floor).map(o=>({...o,x:o.x-o.dx}))], b=i.length?i:[{x:0,y:0,w:8,h:8}], W=(plan.clientWidth||1)-(tour?.r||0), H=(plan.clientHeight||1)-(tour?.b||0), M=.4;
   const x=Math.min(...b.map(i=>i.x))-M, y=Math.min(...b.map(i=>i.y))-M, w=Math.max(...b.map(i=>i.x+i.w))+M-x, h=Math.max(...b.map(i=>i.y+i.h))+M-y, k=Math.min(W/w,H/h);
   view={x:x-(W/k-w)/2,y:y-(H/k-h)/2,k,auto:true};
 }
@@ -683,9 +685,12 @@ async function dropFloor() {
   toast(`${name} dibuang.`);
 }
 // Pintu pada dinding: tukar engsel kiri/kanan dan buka dalam/luar tanpa meninggalkan dinding itu.
+function onWall(b) {
+  const d=SIDE[(b.rot||0)%8], hor=d==='bawah'||d==='atas', at=openings(b.floor)[S.items.filter(i=>i.floor===b.floor&&i.kind==='pintu').indexOf(b)].at, m=hor?b.x+b.w/2:b.y+b.w/2;
+  return groups(b.floor).some(g=>g.loops.some(l=>l.some((p,n)=>{ const q=l[(n+1)%l.length]; return hor?p[1]===q[1]&&Math.abs(p[1]-at)<.06&&m>Math.min(p[0],q[0])&&m<Math.max(p[0],q[0]):p[0]===q[0]&&Math.abs(p[0]-at)<.06&&m>Math.min(p[1],q[1])&&m<Math.max(p[1],q[1]) })));
+}
 function flipDoor(b) {
-  const d=SIDE[(b.rot||0)%8], hor=d==='bawah'||d==='atas', at=openings(b.floor)[S.items.filter(i=>i.floor===b.floor&&i.kind==='pintu').indexOf(b)].at, w=b.w;
-  const m=hor?b.x+w/2:b.y+w/2, on=groups(b.floor).some(g=>g.loops.some(l=>l.some((p,n)=>{ const q=l[(n+1)%l.length]; return hor?p[1]===q[1]&&Math.abs(p[1]-at)<.06&&m>Math.min(p[0],q[0])&&m<Math.max(p[0],q[0]):p[0]===q[0]&&Math.abs(p[0]-at)<.06&&m>Math.min(p[1],q[1])&&m<Math.max(p[1],q[1]) })));
+  const d=SIDE[(b.rot||0)%8], hor=d==='bawah'||d==='atas', at=openings(b.floor)[S.items.filter(i=>i.floor===b.floor&&i.kind==='pintu').indexOf(b)].at, w=b.w, on=onWall(b);
   if (!on) { b.rot=((b.rot||0)+1)%8; return }
   const seq=hor?[0,5,7,2]:[1,6,4,3]; b.rot=seq[(seq.indexOf((b.rot||0)%8)+1)%4];
   if (hor) b.y=SIDE[b.rot]==='bawah'?at-w:at; else b.x=SIDE[b.rot]==='kanan'?at-w:at;
@@ -761,6 +766,7 @@ function render(fit=false) {
   $('dropFloor').hidden=all||!floor; $('dropFloor').textContent='Buang '+floorName(floor).toLowerCase();
   $('house').value=S.house; $('unit').value=S.unit; $('undo').disabled=!undo.length;
   draw(fit); props(); areas();
+  if (tour) return; // latihan: jangan simpan ke pelan sebenar
   try { localStorage.pelan=JSON.stringify(S); $('warn').hidden=true } catch { $('warn').hidden=false }
 }
 
@@ -814,6 +820,7 @@ async function copyText(t) {
 }
 // Muat turun boleh disekat secara senyap (pratonton dalam app). Jadi sentiasa beritahu, dan beri cara lain.
 async function saveFile(ext,data) {
+  if (tour) { tour.saved=true; return } // latihan: tiada fail dimuat turun
   const name=fileName(ext); if (!framed) { download(name,data); toast(`${name} dihantar ke Downloads.`,'Tak keluar?',()=>saveHelp(name,data)); return }
   await saveHelp(name,data);
 }
@@ -844,7 +851,7 @@ function toast(t,label='Undur',fn=()=>$('undo').click()) { $('msg').textContent=
 const isWork=()=>S.items.length>0 && JSON.stringify(S)!==JSON.stringify(sample());
 const backups=()=>{ try { const l=JSON.parse(localStorage.pelanLama||'[]'); return Array.isArray(l)?l.filter(b=>b&&valid(b.d)):[] } catch { return [] } };
 function backup() {
-  if (!isWork()) return;
+  if (!isWork() || tour) return;
   const now=JSON.stringify(S), l=[{t:Date.now(),d:JSON.parse(now)},...backups().filter(b=>JSON.stringify(b.d)!==now)].slice(0,15);
   while (l.length) try { localStorage.pelanLama=JSON.stringify(l); return } catch { l.pop() } // penuh: buang yang paling lama
 }
@@ -878,63 +885,91 @@ $('sRot').onclick=rotateSel; $('sCopy').onclick=copySel; $('sDel').onclick=()=>{
 $('sDone').onclick=()=>{ sel=null; sheetTo(''); render() };
 $('copyFloor').onclick=copyFloor; $('dropFloor').onclick=dropFloor;
 
-// ---------- Tutorial ----------
-// Keluar sekali pada kali pertama. Tidak mengubah pelan: hanya memilih satu kotak sebagai contoh dan membuka menu atau panel.
+// ---------- Latihan (tutorial) ----------
+// Pengguna buat setiap langkah sendiri pada pelan latihan. Pelan sebenar disimpan di tepi dan dipulangkan pada akhirnya.
+// Langkah: t tajuk, x arahan, at sasaran (yang lain dikunci), ok bila siap, show buatkan untuk pengguna, go persediaan. Tanpa ok = tekan Seterusnya.
 const isPhone=()=>getComputedStyle($('closeSheet')).display!=='none', touchy=matchMedia('(pointer:coarse)').matches;
-let step=-1, before=null;
-const visible=(...ids)=>ids.map(i=>typeof i==='string'?document.querySelector(i):i).filter(e=>e&&e.getClientRects().length);
-const boxOf=()=>sel?[plan.querySelector('[fill="#4da3ff"]')].filter(Boolean):[plan], pick=()=>{ const r=[...rooms(floor)].sort((a,b)=>a.w*a.h-b.w*b.h), l=r.filter(b=>b.type==='asal'&&!b.open), c=l.length?l:r; sel=c[c.length>>1]||null }; // kotak bersaiz sederhana
+const q1=q=>document.querySelector(q), tabBtn=t=>[...$('floors').children].find(b=>b.textContent===t), propBtn=t=>[...$('props').querySelectorAll('button')].find(b=>b.textContent===t);
+const R1=()=>rooms(0), theDoor=()=>S.items.find(i=>i.kind==='pintu'), busy=()=>!!(act||pinch||edit||fingers.size), cutsN=()=>S.items.filter(i=>i.kind==='potong').length;
+const touching=()=>{ const [a,b]=R1(); if (!a||!b) return false; const gx=Math.max(a.x-b.x-b.w,b.x-a.x-a.w), gy=Math.max(a.y-b.y-b.h,b.y-a.y-a.h); return Math.abs(Math.max(gx,gy))<.012&&Math.min(gx,gy)<-.1 };
+const needSel=(btn,phone)=>sel?(isPhone()?$(phone):propBtn(btn)):plan;
 const TOUR=[
-  {t:'Selamat datang ke Pelan Kotak',x:()=>'Lukis pelan rumah dengan menyusun kotak, kemudian simpan ke AutoCAD. Tutorial ini tunjuk setiap fungsi, dan pelan tidak berubah.'},
-  {t:'Tambah bilik',x:()=>'Setiap bilik ialah satu kotak. Tekan + Kotak untuk tambah satu.',at:()=>visible('#addBox')},
-  {t:'Gerakkan kotak',x:()=>`Tarik kotak dengan ${touchy?'satu jari':'tetikus'}, dan lepaskan di tempat baru. Dekat dinding lain, dia melekat. Semua yang ada di dalamnya ikut sekali.`,go:pick,at:boxOf},
-  {t:'Tukar saiz',x:()=>'Tekan nombor biru untuk taip ukuran, atau tarik bulatan di tepi kotak. Bilik sebelah tertolak atau tertarik sendiri.',go:pick,at:()=>sel?visible(...plan.querySelectorAll('[data-size],[data-side]')):[plan]},
-  {t:'Nama dan warna',x:()=>'Tukar nama dan ukuran di sini. Asal (putih) untuk rumah asal, Ext (merah) untuk tambahan. Tanda Ruang terbuka untuk garisan putus-putus.'+(isPhone()?' Panel ini dibuka dengan butang Ubah.':''),go:()=>{ pick(); if (isPhone()&&sel) sheetTo('props') },at:()=>visible(isPhone()&&sel?'aside':'#props')},
-  {t:'Pusing, Salin dan Padam',x:()=>'Pusing tukar arah kotak atau bukaan pintu. Salin ambil sekali dengan isi. Padam akan tanya dulu kalau ada barang di dalam.',go:pick,at:()=>sel?visible(isPhone()?'#selbar':'#props .row:last-child'):[plan]},
-  {t:'Pintu dan tangga',x:()=>'Tarik pintu ke dinding: dia melekat, pusing sendiri, dan dinding terbuka. Tangga melekat dalam bilik. Hijau tunjuk bilik mana yang akan menerimanya.',at:()=>visible('#addDoor','#addStair')},
-  {t:'Potong garisan',x:()=>'Tekan Potong, kemudian conteng merentas garisan yang tak perlu. Dia hilang sampai simpang terdekat. Tekan titik kuning untuk pulihkan, dan Siap bila habis.',at:()=>visible('#cutBtn')},
-  {t:'Zoom dan gerakkan pelan',x:()=>(touchy?'Guna dua jari untuk zoom. Satu jari di ruang kosong untuk gerakkan pelan.':'Guna roda tetikus untuk zoom. Tarik ruang kosong untuk gerakkan pelan.')+' Butang Nampak semua akan muncul untuk balik ke paparan penuh.',at:()=>[plan]},
-  {t:'Tingkat',x:()=>'Tekan + Tingkat untuk tambah tingkat, dan boleh salin dari tingkat di bawahnya. Semua tunjuk setiap tingkat sebelah-menyebelah, sama macam dalam AutoCAD.',at:()=>visible('#floors')},
-  {t:'Luas',x:()=>'Luas dikira sendiri. Rumah asal dan ext diasingkan, dan bilik di dalam rumah tidak dikira dua kali.',at:()=>visible(isPhone()?'#add [data-open=areas]':'#areasBox')},
-  {t:'Undur',x:()=>'Tersilap? Tekan Undur untuk balik selangkah.'+(touchy?'':' Ctrl+Z pun boleh.'),at:()=>visible('#undo')},
-  {t:'Menu',x:()=>'Baru mula pelan kosong. Simpan kerja simpan fail untuk disambung, dan Buka membukanya semula. Pelan lama simpan salinan automatik. Unit dan Tutorial pun di sini.',go:()=>{ if (innerHeight>=600) document.body.classList.add('menu') },at:()=>visible(innerHeight>=600?'#menu':'#menuBtn')},
-  {t:'Simpan ke AutoCAD',x:()=>'Isi nama rumah, kemudian tekan butang merah. Semua tingkat masuk dalam satu fail DXF, lengkap dengan dim dan luas.',at:()=>visible('#dxf')},
-  {t:'Dah sedia!',x:()=>'Cuba dulu dengan pelan yang ada, atau mula pelan kosong. Untuk ulang, tekan menu dan pilih Tutorial.'}
+  {t:'Jom belajar sambil buat',x:()=>'Kita bina satu rumah kecil bersama-sama. Ini pelan latihan sahaja, jadi pelan kau yang sebenar selamat.',next:'Mula'},
+  {t:'Tambah bilik',x:()=>'Tekan + Kotak.',at:()=>$('addBox'),ok:()=>R1().length>0,show:()=>$('addBox').click()},
+  {t:'Besarkan bilik',x:()=>edit?`Taip 6, kemudian tekan ${touchy?'ruang kosong':'Enter'}.`:sel?'Tekan nombor biru ↔ di atas kotak.':'Tekan kotak itu dulu.',go:()=>{ sel=R1()[0] },at:()=>plan,ok:()=>R1()[0].w>=4,show:()=>{ closeSize(); change(()=>resize(R1()[0],'kanan',6),true) }},
+  {t:'Tambah satu bilik lagi',x:()=>'Tekan + Kotak sekali lagi.',go:()=>{ sel=null },at:()=>$('addBox'),ok:()=>R1().length>1,show:()=>$('addBox').click()},
+  {t:'Rapatkan dua bilik',x:()=>`Tarik Bilik 2 dengan ${touchy?'satu jari':'tetikus'} ke tepi Bilik 1, dan lepaskan. Dia akan melekat sendiri.`,go:()=>{ const [a,b]=R1(); if (!touching()) b.x=a.x+a.w+2; sel=b },at:()=>plan,ok:touching,show:()=>change(()=>{ const [a,b]=R1(); b.x=a.x+a.w; b.y=a.y },true)},
+  {t:'Jadikan extension',x:()=>!sel||sel.kind!=='bilik'?'Tekan Bilik 2 dulu.':isPhone()&&document.body.dataset.sheet!=='props'?'Tekan Ubah.':'Tekan Ext (merah). Garisan jadi merah putus-putus.',go:()=>{ sel=null },
+    at:()=>!sel||sel.kind!=='bilik'?plan:isPhone()&&document.body.dataset.sheet!=='props'?q1('#selbar [data-open=props]'):propBtn('Ext (merah)'),ok:()=>R1().some(b=>b.type==='ext'),show:()=>change(()=>{ const b=R1()[1]; b.type='ext'; b.open=true })},
+  {t:'Salin',x:()=>sel?'Tekan Salin. Isi di dalam bilik pun ikut disalin.':'Tekan mana-mana kotak dulu.',go:()=>{ sel=R1()[1] },at:()=>needSel('Salin','sCopy'),ok:()=>R1().length>tour.n,show:()=>{ sel=sel||R1()[1]; copySel() }},
+  {t:'Padam',x:()=>sel?'Kita tak perlukan salinan itu. Tekan Padam.':'Tekan kotak salinan di kanan sekali dulu.',go:()=>{ sel=R1().at(-1) },at:()=>needSel('Padam','sDel'),ok:()=>R1().length<tour.n,show:()=>{ sel=R1().at(-1); del() }},
+  {t:'Tambah pintu',x:()=>'Tekan + Pintu.',go:()=>{ sel=null },at:()=>$('addDoor'),ok:()=>!!theDoor(),show:()=>$('addDoor').click()},
+  {t:'Pasang pintu',x:()=>'Tarik pintu ke mana-mana dinding. Bilik bertukar hijau bila dia akan melekat. Tangga pun sama caranya.',at:()=>plan,ok:()=>onWall(theDoor()),show:()=>change(()=>{ const a=R1()[0]; Object.assign(theDoor(),{rot:0,x:a.x+2,y:a.y+a.h-theDoor().w}) },true)},
+  {t:'Tukar arah pintu',x:()=>sel?.kind==='pintu'?'Tekan Pusing untuk tukar arah bukaan.':'Tekan pintu itu dulu.',go:()=>{ sel=theDoor(); tour.rot=sel.rot },at:()=>sel?.kind==='pintu'?needSel('Pusing','sRot'):plan,ok:()=>theDoor().rot!==tour.rot,show:()=>{ sel=theDoor(); rotateSel() }},
+  {t:'Potong garisan',x:()=>'Ada garisan yang tak perlu? Tekan Potong.',go:()=>{ sel=null },at:()=>$('cutBtn'),ok:()=>cutting,show:()=>setCut(true)},
+  {t:'Conteng garisan',x:()=>!cutting?'Tekan Potong semula.':`Conteng merentas satu garisan dengan ${touchy?'jari':'tetikus'}. Dia hilang sampai simpang terdekat.`,at:()=>cutting?plan:$('cutBtn'),ok:()=>cutsN()>0,show:()=>{ const a=R1()[0]; cutWalls([{x:a.x+1,y:a.y-1},{x:a.x+1,y:a.y+1}]) }},
+  {t:'Undur',x:()=>'Tersilap potong? Tekan Undur, dan garisan itu kembali.',go:()=>setCut(false,false),at:()=>$('undo'),ok:()=>!cutsN(),show:()=>$('undo').click()},
+  {t:'Zoom',x:()=>touchy?'Letak dua jari pada pelan, dan renggangkan.':'Letak tetikus pada pelan, dan pusing rodanya.',at:()=>plan,ok:()=>!view.auto,show:()=>zoomAt({x:3,y:1.5},...(r=>[r.left+r.width/2,r.top+r.height/2])(plan.getBoundingClientRect()),view.k*1.6)},
+  {t:'Balik ke paparan penuh',x:()=>'Tekan Nampak semua.',keep:true,at:()=>$('fit'),ok:()=>view.auto,show:()=>$('fit').click()},
+  {t:'Tambah tingkat',x:()=>'Tekan + Tingkat.',at:()=>tabBtn('+ Tingkat'),ok:()=>S.floors>1,show:()=>tabBtn('+ Tingkat').click()},
+  {t:'Salin dari tingkat bawah',x:()=>'Tingkat satu masih kosong. Tekan Salin dari tingkat bawah, jadi tak perlu lukis semula.',at:()=>isPhone()?$('copyFloor'):propBtn(copyFloorText()),ok:()=>rooms(1).length>0,show:copyFloor},
+  {t:'Tengok semua tingkat',x:()=>'Tekan Semua. Beginilah susunannya dalam AutoCAD.',at:()=>tabBtn('Semua'),ok:()=>all,show:()=>tabBtn('Semua').click()},
+  {t:'Luas dikira sendiri',x:()=>isPhone()&&document.body.dataset.sheet!=='areas'?'Tekan Luas.':'Rumah asal dan ext diasingkan. Bilik di dalam rumah tidak dikira dua kali.',at:()=>isPhone()&&document.body.dataset.sheet!=='areas'?q1('#add [data-open=areas]'):$('areasBox'),wait:()=>isPhone()&&document.body.dataset.sheet!=='areas',show:()=>sheetTo('areas')},
+  {t:'Menu',x:()=>document.body.classList.contains('menu')?'Simpan kerja untuk sambung kemudian, dan Buka untuk membukanya semula. Pelan lama ada salinan automatik.':'Tekan ☰.',go:()=>sheetTo(''),at:()=>document.body.classList.contains('menu')&&innerHeight>=600?$('menu'):$('menuBtn'),wait:()=>!document.body.classList.contains('menu'),lock:true,show:()=>document.body.classList.add('menu')},
+  {t:'Simpan ke AutoCAD',x:()=>'Akhir sekali, tekan butang merah. Dalam latihan ini, tiada fail dimuat turun.',at:()=>$('dxf'),ok:()=>tour.saved,show:()=>{ tour.saved=true }},
+  {t:'Tahniah, dah pandai!',x:()=>'Itu sahaja caranya. Nak ulang, tekan ☰ dan pilih Tutorial.',next:'Mula melukis',last:true}
 ];
 function placeTour() {
-  if ($('tour').hidden) return;
-  const s=TOUR[step], els=s.at?s.at():[], H=$('tourHole'), C=$('tourCard'), W=innerWidth, V=innerHeight; H.className=els.length?'':'none';
-  let x=(W-C.offsetWidth)/2, y=(V-C.offsetHeight)/2;
-  if (els.length) {
-    const q=els.map(e=>e.getBoundingClientRect()), g=6, l=Math.max(3,Math.min(...q.map(r=>r.left))-g), t=Math.max(3,Math.min(...q.map(r=>r.top))-g), R=Math.min(W-3,Math.max(...q.map(r=>r.right))+g), B=Math.min(V-3,Math.max(...q.map(r=>r.bottom))+g);
-    Object.assign(H.style,{left:l+'px',top:t+'px',width:R-l+'px',height:B-t+'px'});
-    const w=C.offsetWidth, h=C.offsetHeight, m=12, cx=(l+R)/2-w/2, cy=(t+B)/2-h/2; // cari ruang yang tidak menutup sasaran
-    if (V-B>=h+m) { x=cx; y=B+m } else if (t>=h+m) { x=cx; y=t-h-m } else if (W-R>=w+m) { x=R+m; y=cy } else if (l>=w+m) { x=l-w-m; y=cy }
-    else { x=cx; y=(t+B)/2>V/2?8:V-h-8 }
-    x=Math.max(8,Math.min(W-w-8,x)); y=Math.max(8,Math.min(V-h-8,y));
+  if (!tour) return;
+  const s=TOUR[tour.i], e=s.at?.(), H=$('tourHole'), C=$('tourCard'), W=innerWidth, V=innerHeight, w=C.offsetWidth, h=C.offsetHeight, B4=$('tour').querySelectorAll('i');
+  const box=e?.closest('aside'); if (box&&e!==$('areasBox')) { const a=box.getBoundingClientRect(), z=e.getBoundingClientRect(); if (z.bottom>a.bottom||z.top<a.top) e.scrollIntoView({block:'center'}) } // panel fon mungkin perlu ditatal
+  let x=(W-w)/2, y=(V-h)/2, l=W/2, t=V/2, r=l, b=t; const has=e&&e.getClientRects().length>0; H.className=has?'':'none';
+  if (has) {
+    const q=e.getBoundingClientRect(), g=e===plan?0:6; l=Math.max(0,q.left-g); t=Math.max(0,q.top-g); r=Math.min(W,q.right+g); b=Math.min(V,q.bottom+g);
+    if (e===plan) { if (tour.wide) { x=r-w-8; y=(t+b-h)/2 } else { x=(l+r-w)/2; y=b-h-8 } } // ruang untuk kad ditinggalkan oleh fitView
+    else { const m=12, cx=(l+r-w)/2, cy=(t+b-h)/2;
+      if (V-b>=h+m) { x=cx; y=b+m } else if (t>=h+m) { x=cx; y=t-h-m } else if (W-r>=w+m) { x=r+m; y=cy } else if (l>=w+m) { x=l-w-m; y=cy } else { x=cx; y=(t+b)/2>V/2?8:V-h-8 } }
+    Object.assign(H.style,{left:l+'px',top:t+'px',width:r-l+'px',height:b-t+'px'});
   } else H.removeAttribute('style');
-  C.style.left=x+'px'; C.style.top=y+'px';
+  const L=has&&!s.lock||has&&s.wait?.()?[[0,0,W,t],[0,b,W,V-b],[0,t,l,b-t],[r,t,W-r,b-t]]:[[0,0,W,V],[0,0,0,0],[0,0,0,0],[0,0,0,0]]; // kunci semua di luar sasaran
+  L.forEach(([a,c,d,f],n)=>Object.assign(B4[n].style,{left:a+'px',top:c+'px',width:Math.max(0,d)+'px',height:Math.max(0,f)+'px'}));
+  C.style.left=Math.max(8,Math.min(W-w-8,x))+'px'; C.style.top=Math.max(8,Math.min(V-h-8,y))+'px';
 }
-function showStep(n) {
-  step=n; const s=TOUR[n], last=n===TOUR.length-1;
-  sel=null; sheetTo(''); s.go?.(); render();
-  $('tourNo').textContent=`${n+1} / ${TOUR.length}`; $('tourTitle').textContent=s.t; $('tourText').textContent=s.x();
-  $('tourBack').hidden=!n; $('tourSkip').textContent=last?'Pelan kosong':'Langkau'; $('tourNext').textContent=last?'Mula':n?'Seterusnya':'Tunjukkan';
-  placeTour(); $('tourNext').focus();
+function fillCard() {
+  const s=TOUR[tour.i], wait=s.ok||s.wait?.(), set=(e,k,v)=>{ if (e[k]!==v) e[k]=v };
+  set($('tourTitle'),'textContent',tour.win?'✓ Bagus!':s.t); set($('tourText'),'textContent',tour.win?s.t+' dah siap.':s.x());
+  $('tourCard').classList.toggle('done',!!tour.win); set($('tourShow'),'hidden',!wait||!!tour.win); set($('tourNext'),'hidden',!!wait);
+  set($('tourNext'),'textContent',s.next||'Seterusnya'); set($('tourSkip'),'hidden',!!s.last);
 }
-function startTour() { before={all,floor}; closeSize(); if (cutting) setCut(false); all=false; $('toast').hidden=true; $('tour').hidden=false; render(true); showStep(0) }
+function showStep(i) {
+  const s=TOUR[i]; tour.i=i; tour.win=0; closeSize(); $('toast').hidden=true; if (!s.lock) document.body.classList.remove('menu');
+  if (isPhone()) sheetTo(''); s.go?.(); tour.n=R1().length; tour.r=tour.b=0; fillCard();
+  const w=$('wrap'), C=$('tourCard'); tour.wide=w.clientWidth>w.clientHeight*1.1;
+  if (s.at?.()===plan) { if (tour.wide) tour.r=C.offsetWidth+16; else tour.b=C.offsetHeight+34 }
+  $('tourBar').firstElementChild.style.width=100*i/(TOUR.length-1)+'%'; render(!s.keep);
+  const e=s.at?.(); if (e?.parentElement===$('floors')) $('floors').scrollLeft=e.offsetLeft-$('floors').offsetLeft-20; // barisan tingkat mungkin lebih lebar daripada fon
+  placeTour();
+}
+function tick() {
+  if (!tour) return; const s=TOUR[tour.i];
+  if (tour.win) { if (Date.now()>tour.win) showStep(tour.i+1) }
+  else if (s.ok && !busy() && s.ok()) tour.win=Date.now()+900;
+  if (tour) { fillCard(); placeTour() }
+}
+function startTour() {
+  if (tour) return; closeSize(); if (cutting) setCut(false); sheetTo(''); $('toast').hidden=true;
+  tour={keep:{S,undo,floor,all},i:0}; S={house:'Latihan',unit:'m',floors:1,items:[]}; undo=[]; floor=0; all=false; sel=null;
+  $('tour').hidden=false; showStep(0); tour.timer=setInterval(tick,120);
+}
 function endTour() {
-  $('tour').hidden=true; try { localStorage.pelanTutor='1' } catch {}
-  sel=null; sheetTo(''); ({all,floor}=before); render(true);
+  if (!tour) return; closeSize(); if (cutting) setCut(false,false); clearInterval(tour.timer); $('tour').hidden=true; $('toast').hidden=true;
+  ({S,undo,floor,all}=tour.keep); tour=null; sel=null; sheetTo(''); try { localStorage.pelanTutor='2' } catch {} render(true);
 }
-$('tourNext').onclick=()=>step<TOUR.length-1?showStep(step+1):endTour();
-$('tourBack').onclick=()=>showStep(step-1);
-$('tourSkip').onclick=()=>{ const last=step===TOUR.length-1; endTour(); if (last) $('new').click() };
-$('tourBtn').onclick=startTour;
-addEventListener('resize',()=>requestAnimationFrame(placeTour));
-addEventListener('keydown',e=>{ if ($('tour').hidden) return;
-  if (e.key==='Escape') endTour(); else if (e.key==='ArrowRight'&&step<TOUR.length-1) showStep(step+1); else if (e.key==='ArrowLeft'&&step) showStep(step-1);
-  else if (e.key==='Tab') { const b=[...$('tourCard').querySelectorAll('button:not([hidden])')], i=b.indexOf(document.activeElement); e.preventDefault(); b[(i+(e.shiftKey?-1:1)+b.length)%b.length].focus() } });
+$('tourNext').onclick=()=>TOUR[tour.i].last?endTour():showStep(tour.i+1);
+$('tourShow').onclick=()=>{ if (!tour.win) { TOUR[tour.i].show(); render(TOUR[tour.i].ok===undefined?false:!TOUR[tour.i].keep&&view.auto); tick() } };
+$('tourSkip').onclick=endTour; $('tourBtn').onclick=startTour;
+let tourW=innerWidth;
+addEventListener('resize',()=>requestAnimationFrame(()=>{ if (tour&&innerWidth!==tourW) showStep(tour.i); tourW=innerWidth })); // papan kekunci fon tidak mengulang langkah
 
 // ---------- Butang ----------
 const addItem=b=>change(()=>{ all=false; if (cutting) setCut(false,false); const r=S.items.filter(i=>i.floor===floor);
@@ -966,7 +1001,7 @@ addEventListener('keydown',e=>{
 fixCuts(); backup(); // salinan pelan dari sesi lepas
 render(true);
 let seen=null; try { seen=localStorage.pelanTutor } catch {}
-if (!seen) startTour();
+if (seen!=='2') startTour(); // 2 = latihan sambil buat
 </script>
 </body>
 </html>
