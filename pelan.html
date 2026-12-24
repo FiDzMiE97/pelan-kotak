@@ -109,7 +109,7 @@ aside{left:auto;top:52px;bottom:0;width:280px;max-height:none;border-radius:14px
 <dialog id="ask"></dialog><div id="toast" hidden><span id="msg"></span><button id="tundo">Undur</button></div>
 <div id="pop" hidden><button id="less" aria-label="Kecilkan">−</button><input id="val" inputmode="decimal" aria-label="Saiz"><button id="more" aria-label="Besarkan">+</button></div>
 <input id="file" type="file" accept=".json" hidden>
-<datalist id="names"><option>Kediaman<option>Dapur<option>Bilik Tidur 1<option>Bilik Tidur 2<option>Bilik Tidur 3<option>Bilik Tidur 4<option>Bilik Air 1<option>Bilik Air 2<option>Bilik Air 3<option>Tempat Letak Kereta<option>Balkoni<option>Ext Sisi<option>Ext Hadapan<option>Ext Belakang</datalist>
+<datalist id="names"><option>Kediaman<option>Bangunan Utama<option>Ruang Utama<option>Rumah Utama<option>Rumah Asal<option>Ruang Tamu<option>Ruang Keluarga<option>Ruang Makan<option>Ruang Niaga<option>Kedai<option>Pejabat<option>Kilang<option>Gudang<option>Dewan<option>Surau<option>Stor<option>Dapur<option>Bilik Tidur 1<option>Bilik Tidur 2<option>Bilik Tidur 3<option>Bilik Tidur 4<option>Bilik Air 1<option>Bilik Air 2<option>Bilik Air 3<option>Tempat Letak Kereta<option>Balkoni<option>Ext Sisi<option>Ext Hadapan<option>Ext Belakang</datalist>
 <script>
 // Semua ukuran dalaman ialah meter, y ke bawah. DXF membalikkan y.
 const $ = id => document.getElementById(id);
@@ -204,6 +204,17 @@ function groups(f) {
     return {name:bs[0].name,type:bs[0].type,open:bs[0].open,items:bs,loops:full.loops,area:inside?full.area:net,inside,best:region(bs,small).best||full.best};
   });
 }
+// Kotak yang menunjukkan luas seluruh bangunan asal pada satu tingkat. Hanya satu setiap tingkat, supaya jumlah tidak tertulis dua kali.
+// 1) pilihan pengguna (main), 2) nama bangunan utama, 3) nama ruang umum, tetapi hanya jika ia ruang terbesar.
+const MAIN=['BANGUNAN UTAMA','KEDIAMAN','RUMAH UTAMA','RUANG UTAMA','RUMAH ASAL','BANGUNAN ASAL','MAIN BUILDING','MAIN HOUSE'];
+const MAYBE=['RUMAH','BANGUNAN','KILANG','GUDANG','KEDAI','RUANG NIAGA','RUANG PERNIAGAAN','RUANG PEJABAT','PEJABAT','DEWAN','SURAU','MASJID','ASRAMA','HOTEL','RESTORAN','BENGKEL','WAREHOUSE','FACTORY','SHOP','OFFICE','RUANG TAMU','RUANG KELUARGA','RUANG MAKAN','LIVING ROOM','LIVING HALL','LIVING','HALL','MAIN HALL'];
+function mainGroup(gs) {
+  const c=gs.filter(g=>g.type==='asal'&&!g.open&&!g.items.some(b=>b.main===false)).sort((a,b)=>b.area-a.area), nm=g=>g.name.toUpperCase().replace(/[^A-Z ]+/g,' ').replace(/\s+/g,' ').trim();
+  const big=Math.max(0,...gs.filter(g=>g.type==='asal'&&!g.open).map(g=>g.area));
+  const chosen=c.find(g=>g.items.some(b=>b.main)); if (chosen) return chosen;
+  for (const n of MAIN) { const g=c.find(g=>nm(g).includes(n)); if (g) return g }
+  return c.find(g=>g.area>big-.01&&MAYBE.includes(nm(g)));
+}
 const houseArea = f => region(rooms(f).filter(b=>b.type==='asal'&&!b.open)).area;
 const extArea = f => region(rooms(f).filter(b=>b.type==='ext'), rooms(f).filter(b=>b.type==='asal')).area;
 const m2 = a => a.toFixed(2)+' m²';
@@ -287,6 +298,7 @@ function shapes(f) {
   if (!rs.length) return out;
   const rank = g => g.inside?3:g.type==='ext'?0:g.open?1:2; // garisan asal dilukis paling atas
   const gs = groups(f).sort((a,b)=>rank(a)-rank(b));
+  const main=mainGroup(gs);
   out.push(...walls(gs,f));
   for (const g of gs) {
     if (!g.best) continue;
@@ -294,7 +306,7 @@ function shapes(f) {
     for (const w of g.name.toUpperCase().split(/\s+/)) {
       const l=lines.at(-1); if (l && full<.16 && (l+' '+w).length*.2*CW>r.w*.9) lines.push(w); else lines[lines.length-1]=(l+' '+w).trim();
     }
-    const living = g.name.trim().toUpperCase()==='KEDIAMAN' && g.type==='asal' && !g.open;
+    const living = g===main;
     if (living || g.type==='ext' || g.open) lines.push(`(${m2(living?houseArea(f):g.area)})`);
     const h=Math.min(.2, r.w*.92/(Math.max(...lines.map(l=>l.length))*CW), r.h*.8/(lines.length*1.6));
     lines.forEach((l,i)=>text('LABEL',l,r.x+r.w/2,r.y+r.h/2+(i-(lines.length-1)/2)*h*1.6,h));
@@ -565,7 +577,7 @@ function copyItem(b) {
   const dx=Math.max(...S.items.filter(i=>i.floor===b.floor).map(i=>i.x+i.w))+1-b.x;
   const made=[]; src.forEach((i,n)=>{ const c={...i,x:i.x+dx}; made.push(c);
     if (i.kind==='bilik') { if (!names.has(keys[n])) names.set(keys[n],freshName(i.name)); c.name=names.get(keys[n]) } // bentuk L kekal bergabung
-    S.items.push(c); if (!n) sel=c });
+    delete c.main; S.items.push(c); if (!n) sel=c });
   freshIds(made);
 }
 let dragging=null;
@@ -740,6 +752,10 @@ function props() {
   if (b.kind==='bilik') {
     const chk=(k,t)=>{ const l=add('label',{className:'c'}); add('input',{type:'checkbox',checked:b[k],onchange:()=>change(()=>b[k]=!b[k])},l); l.append(t) };
     chk('open','Ruang terbuka (garisan putus)');
+    if (b.type==='asal' && !b.open) { // pilih kotak yang menunjukkan jumlah luas
+      const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), on=mainGroup(gs)===g, l=add('label',{className:'c'});
+      add('input',{type:'checkbox',checked:on,onchange:()=>change(()=>{ if (!on) rooms(b.floor).forEach(i=>{ if (i.main) delete i.main }); g.items.forEach(i=>i.main=!on) })},l); l.append('Tunjuk luas bangunan utama di sini');
+    }
   }
   row=add('div',{className:'row'});
   add('button',{textContent:'Pusing',onclick:rotateSel},row);
