@@ -5,7 +5,7 @@ Web satu fail (`pelan.html`) untuk melukis pelan rumah dengan menyusun kotak, ke
 ## Keputusan setakat ini
 - Semuanya kotak: putih = asal, merah = ext. Kotak dengan nama dan warna sama bergabung.
 - Saiz diisi sebagai lebar x panjang, atau luas + lebar.
-- Ukuran ext dari gambar ialah anggaran, dan lukisan mesti menyatakannya.
+- Ukuran ext dari gambar ialah anggaran. Lukisan tidak menulis nota; bawah pelan hanya ada nama tingkat.
 - Label Kediaman menunjukkan luas seluruh tingkat (asal, tak termasuk ruang terbuka).
 - Ukuran dalaman ialah meter. `shapes()` menghasilkan bentuk untuk skrin dan DXF sekali gus.
 

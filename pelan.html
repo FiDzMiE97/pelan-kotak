@@ -102,8 +102,8 @@ aside{left:auto;top:52px;bottom:0;width:280px;max-height:none;border-radius:14px
 const $ = id => document.getElementById(id);
 const UNIT = {m:[1,2], mm:[1000,0], ft:[1/0.3048,2]};
 const MAXF = 11, floorName = f => 'Tingkat '+['bawah','satu','dua','tiga','empat','lima','enam','tujuh','lapan','sembilan','sepuluh'][f];
-const R = (name,floor,x,y,w,h,o={}) => ({kind:'bilik',name,floor,x,y,w,h,type:'asal',open:false,est:false,...o});
-const E = {type:'ext',open:true,est:true};
+const R = (name,floor,x,y,w,h,o={}) => ({kind:'bilik',name,floor,x,y,w,h,type:'asal',open:false,...o});
+const E = {type:'ext',open:true};
 const D = (floor,x,y,w,rot) => ({kind:'pintu',name:'Pintu',floor,x,y,w,h:w,type:'asal',rot});
 const T = (floor,x,y,w,h) => ({kind:'tangga',name:'Tangga',floor,x,y,w,h,type:'asal'});
 const sample = () => ({house:'3363',unit:'m',floors:2,items:[
@@ -287,8 +287,7 @@ function shapes(f) {
   const all_=gs.flatMap(g=>g.loops.flat()), X=all_.map(p=>p[0]), Y=all_.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y), B=DIM.bar;
   chains(gs,true).forEach((c,r)=>{ const y=y0-.6-r*.55; for (let i=1;i<c.length;i++) out.push({t:'dim',layer:'DIMENSI',s:num(c[i]-c[i-1]),p:[[c[i-1],y+B],[c[i],y+B],[c[i-1],y],[c[i],y]]}) });
   chains(gs,false).forEach((c,r)=>{ const x=x0-.8-r*1.1; for (let i=1;i<c.length;i++) out.push({t:'dim',layer:'DIMENSI',s:num(c[i]-c[i-1]),p:[[x+B,c[i-1]],[x+B,c[i]],[x,c[i-1]],[x,c[i]]]}) });
-  text('LABEL',(S.house.trim()?`RUMAH ${S.house.trim().toUpperCase()} - `:'')+floorName(f).toUpperCase(),(x0+x1)/2,y1+.7,.25);
-  if (rs.some(b=>b.type==='ext'&&b.est)) text('LABEL','NOTA: UKURAN EXT ADALAH ANGGARAN',(x0+x1)/2,y1+1.2,.16);
+  text('LABEL',floorName(f).toUpperCase(),(x0+x1)/2,y1+.7,.25);
   return out;
 }
 
@@ -642,10 +641,10 @@ function props() {
   }
   let row=add('div',{className:'row'});
   for (const [t,n] of [['asal','Asal (putih)'],['ext','Ext (merah)']])
-    add('button',{textContent:n,className:b.type===t?'on':'',onclick:()=>change(()=>{ b.type=t; if (b.kind==='bilik') b.open=b.est=t==='ext' })},row);
+    add('button',{textContent:n,className:b.type===t?'on':'',onclick:()=>change(()=>{ b.type=t; if (b.kind==='bilik') b.open=t==='ext' })},row);
   if (b.kind==='bilik') {
     const chk=(k,t)=>{ const l=add('label',{className:'c'}); add('input',{type:'checkbox',checked:b[k],onchange:()=>change(()=>b[k]=!b[k])},l); l.append(t) };
-    chk('open','Ruang terbuka (garisan putus)'); if (b.type==='ext') chk('est','Ukuran anggaran');
+    chk('open','Ruang terbuka (garisan putus)');
   }
   row=add('div',{className:'row'});
   add('button',{textContent:'Pusing',onclick:rotateSel},row);
