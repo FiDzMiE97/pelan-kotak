@@ -239,16 +239,29 @@ function walls(gs,f) {
 // Dim ikut gaya pelan bangunan: nombor di tengah garisan dan sentiasa melintang, anak panah dengan palang pendek.
 // p = [asal 1, asal 2, hujung garisan dim 1, hujung 2]. Bahagian yang sama untuk skrin dan blok dalam DXF.
 const DIM={txt:.28,arrow:.2,gap:.07,bar:.16};
-function dimParts({p,s},fat=1) { // fat: lebarkan anak panah di skrin sahaja
+// lift: ruang terlalu sempit untuk nombor, jadi nombor dinaikkan ke luar garisan (1 = paling dekat, 2 dan 3 berselang).
+const dimHalf=(s,hor)=>(hor?s.length*DIM.txt*.62:DIM.txt)/2+DIM.gap;
+const liftStep=(s,hor)=>hor?DIM.txt+.08:s.length*DIM.txt*.62+.12;
+function dimChain(c,hor,line,out) { // satu baris dim; pulangkan berapa jauh nombor yang dinaikkan
+  const ends=[], B=DIM.bar; let far=0;
+  for (let i=1;i<c.length;i++) {
+    const [a,b]=[c[i-1],c[i]], s=num(b-a), half=hor?dimHalf(s,true):DIM.txt/2+.03, m=(a+b)/2; let lift=0;
+    if (b-a<2*(dimHalf(s,hor)+DIM.arrow)) { lift=1; while (lift<3 && m-half<(ends[lift]??-1e9)) lift++; ends[lift]=m+half; far=Math.max(far,lift*liftStep(s,hor)+.12) }
+    out.push({t:'dim',layer:'DIMENSI',s,lift,p:hor?[[a,line+B],[b,line+B],[a,line],[b,line]]:[[line+B,a],[line+B,b],[line,a],[line,b]]});
+  }
+  return far;
+}
+function dimParts({p,s,lift=0},fat=1) { // fat: lebarkan anak panah di skrin sahaja
   const [o1,o2,d1,d2]=p, hor=d1[1]===d2[1], len=Math.hypot(d2[0]-d1[0],d2[1]-d1[1]), A=DIM.arrow, W=A/6*fat;
-  const half=(hor?s.length*DIM.txt*.62:DIM.txt)/2+DIM.gap, out=len<2*(half+A);
+  const half=dimHalf(s,hor), out=len<A*2.4;
   const u=[(d2[0]-d1[0])/len,(d2[1]-d1[1])/len], n=[-u[1],u[0]], add=(q,k,m=0)=>[q[0]+u[0]*k+n[0]*m,q[1]+u[1]*k+n[1]*m], lines=[], solids=[];
   for (const [o,d] of [[o1,d1],[o2,d2]]) lines.push([o,[2*d[0]-o[0],2*d[1]-o[1]]]);
   const k=out?-1:1; // ruang sempit: anak panah dari luar
   solids.push([d1,add(d1,A*k,W),add(d1,A*k,-W)],[d2,add(d2,-A*k,W),add(d2,-A*k,-W)]);
-  if (len/2-half>.02) lines.push([d1,add(d1,len/2-half)],[add(d2,half-len/2),d2]);
+  if (lift) lines.push([d1,d2]); else lines.push([d1,add(d1,len/2-half)],[add(d2,half-len/2),d2]);
   if (out) lines.push([add(d1,-A),add(d1,-A*2)],[add(d2,A),add(d2,A*2)]);
-  return {hor,lines,solids,text:{s,x:(d1[0]+d2[0])/2,y:(d1[1]+d2[1])/2,h:DIM.txt,rot:0}};
+  const up=lift?(hor?DIM.txt/2:s.length*DIM.txt*.31)+DIM.bar+.05+(lift-1)*liftStep(s,hor):0;
+  return {hor,lines,solids,text:{s,x:(d1[0]+d2[0])/2-(hor?0:up),y:(d1[1]+d2[1])/2-(hor?up:0),h:DIM.txt,rot:0}};
 }
 // Rantai dim ikut barisan bilik: setiap barisan yang berbeza dapat satu baris dim sendiri, bermula dari tepi rumah asal.
 function chains(gs,hor) {
@@ -298,9 +311,10 @@ function shapes(f) {
       out.push({t:'line',layer:L,p:[[x,y],[x+b.w*Math.cos(k),y-b.w*Math.sin(k)]],door:true});
     }
   }
-  const all_=gs.flatMap(g=>g.loops.flat()), X=all_.map(p=>p[0]), Y=all_.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y), B=DIM.bar;
-  chains(gs,true).forEach((c,r)=>{ const y=y0-.6-r*.55; for (let i=1;i<c.length;i++) out.push({t:'dim',layer:'DIMENSI',s:num(c[i]-c[i-1]),p:[[c[i-1],y+B],[c[i],y+B],[c[i-1],y],[c[i],y]]}) });
-  chains(gs,false).forEach((c,r)=>{ const x=x0-.8-r*1.1; for (let i=1;i<c.length;i++) out.push({t:'dim',layer:'DIMENSI',s:num(c[i]-c[i-1]),p:[[x+B,c[i-1]],[x+B,c[i]],[x,c[i-1]],[x,c[i]]]}) });
+  const all_=gs.flatMap(g=>g.loops.flat()), X=all_.map(p=>p[0]), Y=all_.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y);
+  let gapY=y0-.6, gapX=x0-.8;
+  for (const c of chains(gs,true)) gapY-=.55+dimChain(c,true,gapY,out);
+  for (const c of chains(gs,false)) gapX-=1.1+dimChain(c,false,gapX,out);
   text('LABEL',floorName(f).toUpperCase(),(x0+x1)/2,y1+.7,.25);
   return out;
 }
@@ -312,7 +326,8 @@ function sheet() {
     const sh=shapes(f); if (!sh.length) continue;
     const xs=[], ys=[];
     for (const s of sh) {
-      if (s.p) { const w=s.t==='dim'?.45:0; s.p.forEach(([x,y])=>{ xs.push(x-w,x+w); ys.push(y) }) }
+      if (s.t==='dim') { const {text:t}=dimParts(s), w=t.s.length*t.h*.31+.05; xs.push(t.x-w,t.x+w); ys.push(t.y-t.h/2,t.y+t.h/2) }
+      if (s.p) { const w=s.t==='dim'?.1:0; s.p.forEach(([x,y])=>{ xs.push(x-w,x+w); ys.push(y) }) }
       else { const w=s.t==='arc'?s.r:s.rot?s.h:s.s.length*s.h*.95/2, h=s.t==='arc'?s.r:s.h; xs.push(s.x-w,s.x+w); ys.push(s.y-h,s.y+h) }
     }
     const x0=Math.min(...xs), x1=Math.max(...xs), dx=end===null?0:end+2.6-x0;
@@ -801,7 +816,7 @@ function dxf() {
       else if (s.t==='line') g(0,'LINE',8,s.layer,...lt,10,X(s.p[0][0]),20,Y(s.p[0][1]),30,0,11,X(s.p[1][0]),21,Y(s.p[1][1]),31,0);
       else if (s.t==='arc') g(0,'ARC',8,s.layer,...lt,10,X(s.x),20,Y(s.y),30,0,40,n(s.r),50,s.a,51,s.b%360);
       else if (s.t==='dim') { const [a,b,,e]=s.p, d=dimParts(s), t=d.text;
-        g(0,'DIMENSION',8,s.layer,2,s.name,10,X(e[0]),20,Y(e[1]),30,0,11,X(t.x),21,Y(t.y),31,0,70,32,3,'PELAN',13,X(a[0]),23,Y(a[1]),33,0,14,X(b[0]),24,Y(b[1]),34,0,50,d.hor?0:90) }
+        g(0,'DIMENSION',8,s.layer,2,s.name,10,X(e[0]),20,Y(e[1]),30,0,11,X(t.x),21,Y(t.y),31,0,70,s.lift?160:32,3,'PELAN',13,X(a[0]),23,Y(a[1]),33,0,14,X(b[0]),24,Y(b[1]),34,0,50,d.hor?0:90) }
       else txt(s,s.layer,X,Y);
     } }
   g(0,'ENDSEC',0,'EOF');
