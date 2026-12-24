@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pelan Kotak - Proto 1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px "Segoe UI",sans-serif;background:#eceff1;color:#1d272e}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid #c9d1d6}
+main{flex:1;display:flex;min-height:0}
+#plan{flex:1;min-width:0;background:#212830;touch-action:none;user-select:none}
+aside{width:290px;overflow:auto;padding:12px;background:#fff;border-left:1px solid #c9d1d6}
+button,select,input{font:inherit;padding:6px 10px;border:1px solid #aab5bc;border-radius:5px;background:#fff;color:inherit}
+button{cursor:pointer}button:hover{background:#eef3f6}
+button.on{background:#26404f;border-color:#26404f;color:#fff}
+button.main{background:#b3261e;border-color:#b3261e;color:#fff}
+.gap{flex:1}
+h2{font-size:14px;margin:0 0 8px}section{margin-bottom:20px}
+label.f{display:grid;grid-template-columns:95px 1fr;align-items:center;margin-bottom:6px}
+label.f input{width:100%}label.c{display:block;margin:6px 0}label.c input{margin-right:6px}
+.row{display:flex;gap:6px;margin:8px 0}.row button{flex:1}
+table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px solid #e3e8eb}td:last-child{text-align:right;white-space:nowrap}
+.ext{color:#b3261e}.sum td{font-weight:600}
+small{color:#56656e}#photos img{width:100%;margin-top:8px;display:block}
+@media(max-width:720px){main{flex-direction:column}#plan{min-height:50vh}aside{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <input id="house" size="12" aria-label="Nama rumah">
+  <button id="f0">Tingkat bawah</button><button id="f1">Tingkat atas</button>
+  <button id="addBox">+ Kotak</button><button id="addDoor">+ Pintu</button><button id="addStair">+ Tangga</button>
+  <button id="undo">Undur</button>
+  <span class="gap"></span>
+  <button id="new">Baru</button><button id="sample">Contoh 3363</button>
+  <button id="open">Buka</button><button id="save">Simpan kerja</button>
+  <select id="unit" aria-label="Unit"><option value="m">meter</option><option value="mm">mm</option><option value="ft">kaki</option></select>
+  <button id="dxf" class="main">Simpan ke AutoCAD</button>
+</header>
+<main>
+  <svg id="plan"></svg>
+  <aside>
+    <section id="props"></section>
+    <section><h2>Luas</h2><table id="areas"></table></section>
+    <section id="photos"><h2>Gambar rujukan</h2><input id="pics" type="file" accept="image/*" multiple style="width:100%"></section>
+  </aside>
+</main>
+<input id="file" type="file" accept=".json" hidden>
+<datalist id="names"><option>Kediaman<option>Dapur<option>Bilik Tidur 1<option>Bilik Tidur 2<option>Bilik Tidur 3<option>Bilik Tidur 4<option>Bilik Air 1<option>Bilik Air 2<option>Bilik Air 3<option>Tempat Letak Kereta<option>Balkoni<option>Ext Sisi<option>Ext Hadapan<option>Ext Belakang</datalist>
+<script>
+// Semua ukuran dalaman ialah meter, y ke bawah. DXF membalikkan y.
+const $ = id => document.getElementById(id);
+const UNIT = {m:[1,2], mm:[1000,0], ft:[1/0.3048,2]};
+const FLOORS = ['TINGKAT BAWAH','TINGKAT ATAS'];
+const R = (name,floor,x,y,w,h,o={}) => ({kind:'bilik',name,floor,x,y,w,h,type:'asal',open:false,est:false,...o});
+const E = {type:'ext',open:true,est:true};
+const D = (floor,x,y,w,rot) => ({kind:'pintu',name:'Pintu',floor,x,y,w,h:w,type:'asal',rot});
+const T = (floor,x,y,w,h) => ({kind:'tangga',name:'Tangga',floor,x,y,w,h,type:'asal'});
+const sample = () => ({house:'3363',unit:'m',items:[
+  R('Bilik Air 3',0,2.13,-1.52,1.83,1.52), R('Bilik Tidur 4',0,0,0,3.05,3.35), R('Dapur',0,3.05,0,3.04,3.35),
+  R('Kediaman',0,0,3.35,6.09,5.79), R('Tempat Letak Kereta',0,0,9.14,3.05,3.66,{open:true}),
+  R('Ext Sisi',0,-3.05,3.35,3.05,5.79,E), R('Ext Hadapan',0,-3.05,9.14,9.14,7.32,E),
+  T(0,0,7.08,.6,.8), D(0,3.3,-.55,.55,0), D(0,2.3,2.6,.75,1), D(0,2.05,8.24,.9,0),
+  R('Bilik Air 2',1,2.13,-1.52,1.83,1.52), R('Bilik Tidur 3',1,0,0,3.05,3.57), R('Bilik Tidur 2',1,3.05,0,3.04,4.27),
+  R('Kediaman',1,0,3.57,3.05,.7), R('Kediaman',1,0,4.27,6.09,3.75), R('Kediaman',1,3.05,8.02,3.04,1.12),
+  R('Bilik Air 1',1,0,8.02,3.05,1.12), R('Balkoni',1,0,9.14,6.09,3.66,E),
+  T(1,0,4.27,1,3.75), D(1,2.4,-.55,.55,1), D(1,3.15,-.55,.55,0), D(1,2.3,2.82,.75,1), D(1,3.1,3.52,.75,0), D(1,2.35,7.37,.65,1)
+]});
+
+let S, floor = 0, sel = null, undo = [];
+const valid = d => d && Array.isArray(d.items) && UNIT[d.unit] && d.items.every(b =>
+  ['bilik','pintu','tangga'].includes(b.kind) && [0,1].includes(b.floor) && [b.x,b.y,b.w,b.h].every(Number.isFinite) && b.w>0 && b.h>0);
+try { S = JSON.parse(localStorage.pelan) } catch {}
+if (!valid(S)) S = sample();
+
+const push = () => { undo.push(JSON.stringify(S)); if (undo.length>100) undo.shift() };
+const change = fn => { push(); fn(); render() };
+const num = v => (v*UNIT[S.unit][0]).toFixed(UNIT[S.unit][1]);
+const rooms = f => S.items.filter(b => b.floor===f && b.kind==='bilik');
+
+// Gabung kotak (tolak `minus`) -> luas, garis luar, dan segi empat terbesar untuk label.
+function region(boxes, minus=[]) {
+  const all = [...boxes,...minus];
+  const uniq = a => a.sort((p,q)=>p-q).filter((v,i)=>!i || v-a[i-1]>.002);
+  const xs = uniq(all.flatMap(b=>[b.x,b.x+b.w])), ys = uniq(all.flatMap(b=>[b.y,b.y+b.h]));
+  const inside = (bs,x,y) => bs.some(b => x>b.x && x<b.x+b.w && y>b.y && y<b.y+b.h);
+  const on = (i,j) => i>=0 && j>=0 && i<xs.length-1 && j<ys.length-1 && cell[i][j];
+  const cell = xs.slice(0,-1).map((x,i)=>ys.slice(0,-1).map((y,j)=>{
+    const cx=(x+xs[i+1])/2, cy=(y+ys[j+1])/2; return inside(boxes,cx,cy) && !inside(minus,cx,cy) }));
+  let area = 0, best = null; const edges = new Map();
+  const edge = (a,b,c,d) => { const k=a+','+b; edges.set(k,[...(edges.get(k)||[]),[c,d]]) };
+  cell.forEach((col,i)=>col.forEach((c,j)=>{
+    if (!c) return;
+    area += (xs[i+1]-xs[i])*(ys[j+1]-ys[j]);
+    if (!on(i,j-1)) edge(i,j,i+1,j);
+    if (!on(i+1,j)) edge(i+1,j,i+1,j+1);
+    if (!on(i,j+1)) edge(i+1,j+1,i,j+1);
+    if (!on(i-1,j)) edge(i,j+1,i,j);
+    let jm = ys.length-1;
+    for (let k=i; k<xs.length-1 && on(k,j); k++) {
+      let m=j; while (m<jm && on(k,m)) m++; jm=m;
+      const w=xs[k+1]-xs[i], h=ys[jm]-ys[j];
+      if (!best || w*h>best.w*best.h) best={x:xs[i],y:ys[j],w,h};
+    }
+  }));
+  const loops = [];
+  while (edges.size) {
+    const start = edges.keys().next().value; let k = start; const pts = [];
+    do { const [i,j]=k.split(',').map(Number); pts.push([xs[i],ys[j]]);
+      const out=edges.get(k), n=out.pop(); if (!out.length) edges.delete(k); k=n.join(',');
+    } while (k!==start);
+    loops.push(pts.filter((p,i)=>{ const a=pts.at(i-1), b=pts[(i+1)%pts.length];
+      return !((a[0]===p[0]&&p[0]===b[0])||(a[1]===p[1]&&p[1]===b[1])) }));
+  }
+  return {area,loops,best};
+}
+
+function groups(f) {
+  const m = new Map(), asal = rooms(f).filter(b=>b.type==='asal');
+  for (const b of rooms(f)) { const k=JSON.stringify([b.type,b.name.trim().toUpperCase(),b.open]); m.set(k,[...(m.get(k)||[]),b]) }
+  return [...m.values()].map(bs => ({name:bs[0].name,type:bs[0].type,open:bs[0].open,...region(bs, bs[0].type==='ext'?asal:[])}));
+}
+const houseArea = f => region(rooms(f).filter(b=>b.type==='asal'&&!b.open)).area;
+const extArea = f => region(rooms(f).filter(b=>b.type==='ext'), rooms(f).filter(b=>b.type==='asal')).area;
+const m2 = a => a.toFixed(2)+' m²';
+
+// Satu senarai bentuk untuk skrin dan DXF, supaya kedua-duanya sentiasa sama.
+function shapes(f) {
+  const out = [], rs = rooms(f), CW=.95;
+  const line = (layer,a,b,c,d) => out.push({t:'line',layer,p:[[a,b],[c,d]]});
+  const text = (layer,s,x,y,h,rot=0) => out.push({t:'text',layer,s,x,y,h,rot});
+  if (!rs.length) return out;
+  const rank = g => g.type==='ext'?0:g.open?1:2; // garisan asal dilukis paling atas
+  const gs = groups(f).sort((a,b)=>rank(a)-rank(b));
+  for (const g of gs) {
+    const L = g.type==='ext'?'EXT':'ASAL';
+    g.loops.forEach(p=>out.push({t:'poly',layer:L,p,dash:g.open}));
+    if (!g.best) continue;
+    const r=g.best, lines=[''], full=Math.min(.2, r.w*.92/(g.name.length*CW));
+    for (const w of g.name.toUpperCase().split(/\s+/)) {
+      const l=lines.at(-1); if (l && full<.16 && (l+' '+w).length*.2*CW>r.w*.9) lines.push(w); else lines[lines.length-1]=(l+' '+w).trim();
+    }
+    const living = g.name.trim().toUpperCase()==='KEDIAMAN' && g.type==='asal' && !g.open;
+    if (living || g.type==='ext' || g.open) lines.push(`(${m2(living?houseArea(f):g.area)})`);
+    const h=Math.min(.2, r.w*.92/(Math.max(...lines.map(l=>l.length))*CW), r.h*.8/(lines.length*1.6));
+    lines.forEach((l,i)=>text('LABEL',l,r.x+r.w/2,r.y+r.h/2+(i-(lines.length-1)/2)*h*1.6,h));
+  }
+  for (const b of S.items.filter(b=>b.floor===f)) {
+    const L=b.type==='ext'?'EXT':'ASAL';
+    if (b.kind==='tangga') {
+      out.push({t:'poly',layer:L,p:[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]]});
+      const vert=b.h>=b.w, len=vert?b.h:b.w, n=Math.max(1,Math.round(len/.25));
+      for (let i=1;i<n;i++) { const d=len*i/n; vert?line(L,b.x,b.y+d,b.x+b.w,b.y+d):line(L,b.x+d,b.y,b.x+d,b.y+b.h) }
+    } else if (b.kind==='pintu') {
+      const q=(b.rot||0)%4, x=b.x+(q===1||q===2?b.w:0), y=b.y+(q<2?b.h:0), a=q*90, k=((b.rot||0)<4?a+90:a)*Math.PI/180;
+      out.push({t:'arc',layer:L,x,y,r:b.w,a,b:a+90});
+      line(L,x,y,x+b.w*Math.cos(k),y-b.w*Math.sin(k));
+    }
+  }
+  const cuts=i=>gs.flatMap(g=>g.loops.flat()).map(p=>p[i]).sort((a,b)=>a-b).filter((v,k,a)=>!k||v-a[k-1]>.01), X=cuts(0), Y=cuts(1), K=.08;
+  const x0=X[0], x1=X.at(-1), y0=Y[0], y1=Y.at(-1);
+  const H=(a,b,y)=>{ line('DIMENSI',a,y,b,y); [a,b].forEach(x=>line('DIMENSI',x-K,y+K,x+K,y-K)); text('DIMENSI',num(b-a),(a+b)/2,y-.2,.18) };
+  const V=(a,b,x)=>{ line('DIMENSI',x,a,x,b); [a,b].forEach(y=>line('DIMENSI',x-K,y+K,x+K,y-K)); text('DIMENSI',num(b-a),x-.2,(a+b)/2,.18,90) };
+  const chain=(A,fn,near,far)=>{ if (A.length>2) for (let i=1;i<A.length;i++) fn(A[i-1],A[i],near); fn(A[0],A.at(-1),A.length>2?far:near) };
+  chain(X,H,y0-.6,y0-1.2); chain(Y,V,x1+.8,x1+1.4);
+  text('LABEL',(S.house.trim()?`RUMAH ${S.house.trim().toUpperCase()} - `:'')+FLOORS[f],(x0+x1)/2,y1+.7,.25);
+  if (rs.some(b=>b.type==='ext'&&b.est)) text('LABEL','NOTA: UKURAN EXT ADALAH ANGGARAN',(x0+x1)/2,y1+1.2,.16);
+  return out;
+}
+
+// ---------- Skrin ----------
+const NS='http://www.w3.org/2000/svg', plan=$('plan');
+const el=(tag,at,txt)=>{ const e=document.createElementNS(NS,tag); for (const k in at) e.setAttribute(k,at[k]); if (txt!=null) e.textContent=txt; plan.append(e); return e };
+const COL={ASAL:'#fff',EXT:'#ff4b42',LABEL:'#e8edf0',DIMENSI:'#8fa3b0'};
+function draw(fit=true) {
+  plan.replaceChildren();
+  const items=S.items.filter(b=>b.floor===floor);
+  if (fit) {
+    const b=items.length?items:[{x:0,y:0,w:8,h:8}];
+    const x=Math.min(...b.map(i=>i.x))-1, y=Math.min(...b.map(i=>i.y))-2;
+    plan.setAttribute('viewBox',[x,y,Math.max(...b.map(i=>i.x+i.w))+2.2-x,Math.max(...b.map(i=>i.y+i.h))+1.8-y].join(' '));
+  }
+  for (const s of shapes(floor)) {
+    const c=COL[s.layer], st={stroke:c,fill:'none','stroke-width':1.4,'vector-effect':'non-scaling-stroke'};
+    if (s.t==='text') el('text',{x:s.x,y:s.y,fill:c,'font-size':s.h/.72,'font-family':'Arial','text-anchor':'middle','dominant-baseline':'central',...(s.rot?{transform:`rotate(-90 ${s.x} ${s.y})`}:{})},s.s);
+    else if (s.t==='arc') { const P=d=>[s.x+s.r*Math.cos(d*Math.PI/180),s.y-s.r*Math.sin(d*Math.PI/180)];
+      el('path',{...st,d:`M${P(s.a)}A${s.r} ${s.r} 0 0 0 ${P(s.b)}`}) }
+    else el(s.t==='poly'?'polygon':'polyline',{...st,points:s.p.map(p=>p.join()).join(' '),...(s.dash?{'stroke-dasharray':'8 5'}:{})});
+  }
+  if (!items.length) el('text',{x:4,y:4,fill:'#e8edf0','font-size':.4,'text-anchor':'middle'},'Tekan + Kotak untuk mula');
+  const order=[...items].sort((a,b)=>(a.kind!=='bilik')-(b.kind!=='bilik') || b.w*b.h-a.w*a.h);
+  for (const b of order) {
+    const r=el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:b===sel?'#4da3ff':'#fff','fill-opacity':b===sel?.28:0,stroke:b===sel?'#4da3ff':'none','stroke-width':2,'vector-effect':'non-scaling-stroke',style:'cursor:move'});
+    r.onpointerdown=e=>startDrag(e,b);
+  }
+}
+plan.onpointerdown=e=>{ if (e.target===plan) { sel=null; render() } };
+
+const pt=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(plan.getScreenCTM().inverse());
+function snap(b) {
+  const tol=10/plan.getScreenCTM().a, others=S.items.filter(o=>o!==b&&o.floor===b.floor&&o.kind!=='pintu');
+  for (const [p,s] of [['x','w'],['y','h']]) {
+    let best=tol, d=0;
+    for (const o of others) for (const t of [o[p],o[p]+o[s]]) for (const v of [b[p],b[p]+b[s]])
+      if (Math.abs(t-v)<best) { best=Math.abs(t-v); d=t-v }
+    b[p]+=d;
+  }
+}
+function startDrag(e,b) {
+  e.preventDefault(); document.activeElement.blur(); // simpan medan yang sedang ditaip
+  if (!S.items.includes(b)) return;
+  sel=b; const a=pt(e), ox=b.x, oy=b.y, before=JSON.stringify(S); let moved=false;
+  render(false);
+  const move=ev=>{ const p=pt(ev); if (!moved && Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<4) return;
+    moved=true; b.x=ox+p.x-a.x; b.y=oy+p.y-a.y; snap(b); draw(false) };
+  const up=()=>{ removeEventListener('pointermove',move); removeEventListener('pointerup',up); removeEventListener('pointercancel',up);
+    if (moved) { undo.push(before); render() } };
+  addEventListener('pointermove',move); addEventListener('pointerup',up); addEventListener('pointercancel',up);
+}
+
+// ---------- Panel ----------
+function props() {
+  const P=$('props'); P.replaceChildren();
+  const add=(tag,o={},parent=P)=>{ const e=Object.assign(document.createElement(tag),o); parent.append(e); return e };
+  add('h2',{textContent:sel?sel.kind==='bilik'?'Kotak dipilih':sel.name:'Pilih satu kotak'});
+  if (!sel) { add('small',{textContent:'Klik kotak untuk tukar saiz, tarik untuk gerakkan. Kotak dengan nama dan warna sama akan bergabung.'}); return }
+  const b=sel, field=(label,value,set,o={})=>{ const l=add('label',{className:'f'}); add('span',{textContent:label},l);
+    const i=add('input',{value,...o},l); i.onchange=()=>set(i.value); return i };
+  const size=(label,value,set)=>field(label,value,v=>{ const n=parseFloat(v.replace(',','.')); if (n>0&&Number.isFinite(n)) change(()=>set(n)); else render() },{inputMode:'decimal'});
+  const u=UNIT[S.unit][0], un={m:'m',mm:'mm',ft:'kaki'}[S.unit];
+  if (b.kind==='bilik') field('Nama',b.name,v=>change(()=>b.name=v.trim()||'Bilik')).setAttribute('list','names');
+  size(`Lebar (${un})`,num(b.w),n=>{ b.w=n/u; if (b.kind==='pintu') b.h=b.w });
+  if (b.kind!=='pintu') size(`Panjang (${un})`,num(b.h),n=>b.h=n/u);
+  if (b.kind==='bilik') {
+    size('Luas (m²)',(b.w*b.h).toFixed(2),n=>b.h=n/b.w);
+    add('small',{textContent:'Tukar luas: lebar kekal, panjang dikira sendiri.'});
+  }
+  let row=add('div',{className:'row'});
+  for (const [t,n] of [['asal','Asal (putih)'],['ext','Ext (merah)']])
+    add('button',{textContent:n,className:b.type===t?'on':'',onclick:()=>change(()=>{ b.type=t; if (b.kind==='bilik') b.open=b.est=t==='ext' })},row);
+  if (b.kind==='bilik') {
+    const chk=(k,t)=>{ const l=add('label',{className:'c'}); add('input',{type:'checkbox',checked:b[k],onchange:()=>change(()=>b[k]=!b[k])},l); l.append(t) };
+    chk('open','Ruang terbuka (garisan putus)'); if (b.type==='ext') chk('est','Ukuran anggaran');
+  }
+  row=add('div',{className:'row'});
+  if (b.kind==='pintu') add('button',{textContent:'Pusing',onclick:()=>change(()=>b.rot=((b.rot||0)+1)%8)},row);
+  else add('button',{textContent:'Pusing',onclick:()=>change(()=>[b.w,b.h]=[b.h,b.w])},row);
+  add('button',{textContent:'Salin',onclick:()=>change(()=>{ sel={...b,x:b.x+.3,y:b.y+.3}; S.items.push(sel) })},row);
+  add('button',{textContent:'Padam',onclick:del},row);
+}
+const del=()=>sel&&change(()=>{ S.items=S.items.filter(i=>i!==sel); sel=null });
+
+function areas() {
+  const T=$('areas'); T.replaceChildren();
+  const row=(a,v,c='')=>{ const r=T.insertRow(); r.className=c; r.insertCell().textContent=a; r.insertCell().textContent=m2(v) };
+  let ext=0;
+  FLOORS.forEach((n,f)=>{ if (!rooms(f).length) return; const t=n==='TINGKAT BAWAH'?'bawah':'atas';
+    row('Rumah asal, '+t,houseArea(f));
+    groups(f).filter(g=>g.open||g.type==='ext').forEach(g=>row(`${g.name}, ${t}`,g.area,g.type==='ext'?'ext':'')); ext+=extArea(f) });
+  row('Jumlah ext',ext,'ext sum');
+}
+function render(fit=true) {
+  $('f0').className=floor?'':'on'; $('f1').className=floor?'on':''; $('house').value=S.house; $('unit').value=S.unit; $('undo').disabled=!undo.length;
+  draw(fit); props(); areas();
+  try { localStorage.pelan=JSON.stringify(S) } catch {}
+}
+
+// ---------- DXF (R12) ----------
+function dxf() {
+  const k=UNIT[S.unit][0], o=[], g=(...a)=>{ for (let i=0;i<a.length;i+=2) o.push(a[i],a[i+1]) };
+  const n=v=>+(v*k).toFixed(6), esc=s=>s.replace(/[^\x20-\x7e]/g,c=>'\\U+'+c.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0'));
+  g(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',0,'ENDSEC',0,'SECTION',2,'TABLES');
+  g(0,'TABLE',2,'LTYPE',70,2,0,'LTYPE',2,'CONTINUOUS',70,0,3,'Solid',72,65,73,0,40,0);
+  g(0,'LTYPE',2,'PUTUS',70,0,3,'Putus __ __',72,65,73,2,40,n(.45),49,n(.3),49,n(-.15),0,'ENDTAB');
+  g(0,'TABLE',2,'LAYER',70,5); for (const [l,c] of [['0',7],['ASAL',7],['EXT',1],['LABEL',7],['DIMENSI',7]]) g(0,'LAYER',2,l,70,0,62,c,6,'CONTINUOUS');
+  g(0,'ENDTAB',0,'TABLE',2,'STYLE',70,1,0,'STYLE',2,'PELAN',70,0,40,0,41,1,50,0,71,0,42,n(.2),3,'arial.ttf',4,'',0,'ENDTAB',0,'ENDSEC');
+  g(0,'SECTION',2,'ENTITIES');
+  let dx=0;
+  const lo=f=>Math.min(...rooms(f).map(b=>b.x)), hi=f=>Math.max(...rooms(f).map(b=>b.x+b.w));
+  if (rooms(0).length&&rooms(1).length) dx=hi(0)-lo(1)+4;
+  [0,1].forEach(f=>{ const X=x=>n(x+(f?dx:0)), Y=y=>n(-y);
+    for (const s of shapes(f)) {
+      const lt=s.dash?[6,'PUTUS']:[];
+      if (s.t==='poly') { g(0,'POLYLINE',8,s.layer,...lt,66,1,10,0,20,0,30,0,70,1); for (const [x,y] of s.p) g(0,'VERTEX',8,s.layer,10,X(x),20,Y(y),30,0); g(0,'SEQEND',8,s.layer) }
+      else if (s.t==='line') g(0,'LINE',8,s.layer,10,X(s.p[0][0]),20,Y(s.p[0][1]),30,0,11,X(s.p[1][0]),21,Y(s.p[1][1]),31,0);
+      else if (s.t==='arc') g(0,'ARC',8,s.layer,10,X(s.x),20,Y(s.y),30,0,40,n(s.r),50,s.a,51,s.b%360);
+      else g(0,'TEXT',8,s.layer,10,X(s.x),20,Y(s.y),30,0,40,n(s.h),1,esc(s.s),50,s.rot,7,'PELAN',72,1,11,X(s.x),21,Y(s.y),31,0,73,2);
+    } });
+  g(0,'ENDSEC',0,'EOF');
+  return o.join('\r\n')+'\r\n';
+}
+const download=(ext,data)=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data])); a.download=`rumah-${S.house.trim().replace(/[^\w-]+/g,'_')||'pelan'}.${ext}`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000) };
+
+// ---------- Butang ----------
+const addItem=b=>change(()=>{ const r=S.items.filter(i=>i.floor===floor);
+  if (r.length) { b.x=Math.max(...r.map(i=>i.x+i.w))+.5; b.y=Math.min(...r.map(i=>i.y)) } S.items.push(sel=b) });
+$('addBox').onclick=()=>addItem(R('Bilik',floor,0,0,3,3));
+$('addDoor').onclick=()=>addItem(D(floor,0,0,.9,0));
+$('addStair').onclick=()=>addItem(T(floor,0,0,1,3));
+$('f0').onclick=()=>{ floor=0; sel=null; render() }; $('f1').onclick=()=>{ floor=1; sel=null; render() };
+$('undo').onclick=()=>{ if (undo.length) { S=JSON.parse(undo.pop()); sel=null; render() } };
+$('new').onclick=()=>change(()=>{ S={house:'',unit:S.unit,items:[]}; sel=null; floor=0 });
+$('sample').onclick=()=>change(()=>{ S=sample(); sel=null; floor=0 });
+$('house').onchange=e=>change(()=>S.house=e.target.value);
+$('unit').onchange=e=>change(()=>S.unit=e.target.value);
+$('save').onclick=()=>download('json',JSON.stringify(S,null,1));
+$('dxf').onclick=()=>download('dxf',dxf());
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if (!f) return;
+  try { const d=JSON.parse(await f.text()); if (!valid(d)) throw 0; d.house=String(d.house||''); d.items.forEach(b=>b.name=String(b.name)); change(()=>{ S=d; sel=null; floor=0 }) }
+  catch { alert('Fail ini bukan fail kerja Pelan Kotak.') } };
+$('pics').onchange=e=>{ $('photos').querySelectorAll('img').forEach(i=>{ URL.revokeObjectURL(i.src); i.remove() });
+  for (const f of e.target.files) $('photos').append(Object.assign(new Image(),{src:URL.createObjectURL(f),alt:f.name})) };
+addEventListener('keydown',e=>{
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.ctrlKey&&e.key==='z') { e.preventDefault(); $('undo').click() }
+  else if (e.key==='Delete') del();
+  else if (sel&&e.key.startsWith('Arrow')) { e.preventDefault(); const d=e.shiftKey?.01:.1;
+    change(()=>{ if (e.key==='ArrowLeft') sel.x-=d; if (e.key==='ArrowRight') sel.x+=d; if (e.key==='ArrowUp') sel.y-=d; if (e.key==='ArrowDown') sel.y+=d }) }
+});
+render();
+</script>
+</body>
+</html>
