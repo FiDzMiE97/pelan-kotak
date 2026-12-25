@@ -96,6 +96,8 @@ body[data-sheet=batch] aside{display:block;max-height:68dvh}body[data-sheet=batc
 #adders{position:fixed;left:8px;bottom:66px;width:190px;display:none;flex-direction:column;gap:6px;padding:8px;background:#fff;border-radius:12px;box-shadow:0 8px 40px #0009;z-index:8}body.adding #adders{display:flex}#adders button{min-height:50px;text-align:left;padding:0 14px}body.adding #addBtn{background:#26404f;color:#fff}
 #menu{width:calc(100vw - 16px);max-width:420px}#menu>*{font-size:15px;padding:6px 10px}}
 @media(orientation:landscape) and (max-height:520px){#adders{left:92px;bottom:auto;top:8px}#add>button{font-size:12px;padding:2px}body[data-sheet=batch] aside{max-height:none}}
+#floors .hasX{border-radius:5px 0 0 5px}#floors .delX{margin-left:-6px;min-width:40px;padding:6px 0;border-radius:0 5px 5px 0;border-left-color:#7d929e}
+@media(max-width:720px),(orientation:landscape) and (max-height:520px){#floors .hasX{border-radius:18px 0 0 18px}#floors .delX{border-radius:0 18px 18px 0}}
 </style>
 </head>
 <body>
@@ -103,12 +105,12 @@ body[data-sheet=batch] aside{display:block;max-height:68dvh}body[data-sheet=batc
   <button id="menuBtn" aria-label="Menu">☰</button>
   <input id="house" size="12" aria-label="Nama rumah">
   <span id="floors"></span>
-  <span id="add"><button id="addBtn" class="phone" aria-expanded="false">+ Tambah</button><span id="adders"><button id="addBox">+ Kotak</button><button id="addDoor">+ Pintu</button><button id="addStair">+ Tangga</button></span><button id="cutBtn">Potong</button><span class="sep wide"></span><button id="qClear">Kosongkan ext</button><button id="qAdd" class="go">Masuk senarai</button><button class="phone" id="listBtn" data-open="batch">Senarai (0)</button></span>
+  <span id="add"><button id="addBtn" class="phone" aria-expanded="false">+ Tambah</button><span id="adders"><button id="addBox">+ Kotak</button><button id="addDoor">+ Pintu</button><button id="addStair">+ Tangga</button></span><button id="cutBtn">Potong</button><span class="sep wide"></span><button id="qClear">Kosongkan ext</button><button id="qFlip" class="wide">Flip rumah</button><button id="qAdd" class="go">Masuk senarai</button><button class="phone" id="listBtn" data-open="batch">Senarai (0)</button></span>
   <button id="undo">Undur</button>
   <span class="gap"></span>
   <span id="menu"><h2>Pelan</h2><button id="new">Baru</button><button id="sample">Contoh 3363</button>
   <button id="open">Buka</button><button id="old">Pelan lama</button><button id="save">Simpan kerja</button>
-  <button id="dxf">Simpan pelan ini tanpa block (AutoCAD)</button>
+  <button id="qFlip2" class="phone">Flip rumah</button><button id="dxf">Simpan pelan ini tanpa block (AutoCAD)</button>
   <h2>Template</h2><button id="tplSave">Simpan sebagai template</button><button id="tplLoad">Muat fail template</button><button id="tplShare">Kongsi template</button><button id="tplDel">Buang template</button>
   <h2>Lain-lain</h2><button id="lstSave">Simpan senarai ke fail</button>
   <select id="unit" aria-label="Unit"><option value="m">meter</option><option value="mm">mm</option><option value="ft">kaki</option></select>
@@ -891,7 +893,8 @@ function render(fit=false) {
   if (all && cutting) setCut(false,false);
   floor=Math.min(floor,S.floors-1); if (S.floors<2) all=false;
   const F=$('floors'), tab=(t,on,go)=>F.append(Object.assign(document.createElement('button'),{textContent:t,className:on?'on':'',onclick:go})), left=F.scrollLeft; F.replaceChildren();
-  for (let f=0;f<S.floors;f++) tab(floorName(f),!all&&f===floor,()=>goFloor(f));
+  for (let f=0;f<S.floors;f++) { const on=!all&&f===floor; tab(floorName(f),on,()=>goFloor(f));
+    if (on&&f>0) { F.lastChild.classList.add('hasX'); F.append(Object.assign(document.createElement('button'),{textContent:'✕',className:'on delX',title:'Buang '+floorName(f).toLowerCase(),ariaLabel:'Buang '+floorName(f).toLowerCase(),onclick:dropFloor})) } }
   if (S.floors<MAXF) tab('+ Tingkat',false,()=>change(()=>{ floor=S.floors++; all=false; sel=null },true));
   if (S.floors>1) tab('Semua',all,()=>{ all=true; sel=null; render(true) });
   F.scrollLeft=left;
@@ -1047,11 +1050,25 @@ function stripExt() {
   S.items=S.items.filter(i=>i.kind!=='potong'||ids.has(i.own));
   const drop=S.items.filter(i=>held.includes(i)&&!at(i)); S.items=S.items.filter(i=>!drop.includes(i));
 }
+// Flip kiri ke kanan, semua tingkat pada paksi yang sama supaya tangga dan dinding kekal selari. Tulisan dan ukuran dilukis semula, jadi tak terbalik.
+function mirror() {
+  const rs=S.items.filter(i=>i.kind==='bilik'), C=Math.min(...rs.map(i=>i.x))+Math.max(...rs.map(i=>i.x+i.w));
+  for (const i of S.items) {
+    i.x=+(C-i.x-(i.kind==='potong'&&!i.hor?0:i.w)).toFixed(6); // potongan menegak ialah satu garisan, bukan kotak
+    if (i.kind==='pintu') i.rot=((i.rot||0)%8)^5; // tukar sisi engsel, arah buka kekal ke dalam atau ke luar
+  }
+  if (S.flip) delete S.flip; else S.flip=true;
+}
+function flipHouse() {
+  if (!hasRoom(S)) return toast('Lukis atau pilih rumah dulu.','Tutup',()=>{});
+  const safe=!unsaved(); change(()=>{ sel=null; mirror() },true); if (safe&&!S.edit) clean=sig(S);
+  toast('Rumah dah di-flip, semua tingkat sekali.');
+}
 async function clearExt() {
   const t=getTpl().find(t=>t.name===S.tpl);
   if (!S.items.length) return toast('Belum ada pelan.','Tutup',()=>{});
   if (!t&&!hasExt(S)) return toast('Tiada ext untuk dikosongkan.','Tutup',()=>{});
-  backup(); change(()=>{ sel=null; if (t) { const {house,edit,tpl}=S; S=norm(clone(t.d)); S.unit='m'; S.house=house; S.tpl=tpl; if (edit) S.edit=edit; fixCuts() } else stripExt() },true);
+  backup(); change(()=>{ sel=null; if (t) { const {house,edit,tpl,flip}=S; S=norm(clone(t.d)); S.unit='m'; S.house=house; S.tpl=tpl; if (edit) S.edit=edit; fixCuts(); delete S.flip; if (flip) mirror() } else stripExt() },true);
   if (!S.edit) clean=sig(S);
   toast(t?`Balik ke template ${t.name}.`:'Semua ext dibuang.');
 }
@@ -1096,15 +1113,15 @@ async function saveTpl() {
   const name=await askText('Nama template','Contohnya: Teres 20x70',S.tpl||'',v=>v?'':'Isi nama dulu.'); if (!name) return;
   const l=getTpl(), old=l.find(t=>t.name.toLowerCase()===name.toLowerCase());
   if (old&&!await ask(`Ganti template ${old.name}?`,'Nama ini dah ada. Template lama akan diganti.',[['ya','Ganti','main']])) return;
-  delete d.tpl; d.house=''; d.unit='m'; const t={name,d};
-  const ok=setTpl([...l.filter(x=>x!==old),t]); push(); S.tpl=name; render();
+  delete d.tpl; delete d.flip; d.house=''; d.unit='m'; const t={name,d};
+  const ok=setTpl([...l.filter(x=>x!==old),t]); push(); S.tpl=name; delete S.flip; render();
   toast(ok?`Template ${name} disimpan.`:`Template ${name} tak kekal dalam browser ini.`,'Simpan fail untuk kongsi',()=>tplFile(t));
 }
 async function loadTpl(files) {
   const l=getTpl(), bad=[]; let n=0, r=0;
   for (const f of files) try {
     const d=JSON.parse(await f.text()); if (!valid(d)||!hasRoom(d)) throw 0;
-    const name=f.name.replace(/\.json$/i,''); d.items.forEach(b=>b.name=String(b.name)); delete d.edit; delete d.tpl; d.house=''; d.unit='m';
+    const name=f.name.replace(/\.json$/i,''); d.items.forEach(b=>b.name=String(b.name)); delete d.edit; delete d.tpl; delete d.flip; d.house=''; d.unit='m';
     const at=l.findIndex(t=>t.name.toLowerCase()===name.toLowerCase()); if (at>=0) { l[at]={name,d}; r++ } else { l.push({name,d}); n++ }
   } catch { bad.push(f.name) }
   if (n+r) setTpl(l); render();
@@ -1184,6 +1201,7 @@ function batchUI(force) {
   $('qAdd').textContent=e?`Kemas kini ${e.no}`:'Masuk senarai';
   $('pNew').hidden=!e; $('lstDxf').textContent=N?`Simpan ${N} rumah ke AutoCAD`:'Simpan ke AutoCAD';
 }
+$('qFlip').onclick=$('qFlip2').onclick=flipHouse;
 $('qClear').onclick=()=>{ sheetTo(''); clearExt() }; $('qAdd').onclick=()=>addHouse(false); $('pNew').onclick=()=>addHouse(true);
 $('tplSel').onchange=async e=>{ const t=getTpl()[e.target.value-1]; if (t) await useTpl(t.name); batchUI(true) }; $('find').oninput=()=>batchUI();
 $('tplSave').onclick=$('tplSave2').onclick=saveTpl; $('tplLoad').onclick=$('tplLoad2').onclick=()=>$('tplFile').click();
@@ -1234,6 +1252,7 @@ const TOUR_LIST=[
   {bt:true,t:'Nombor block',x:()=>bText('Taip nombor block yang pertama, contohnya 51, dan tekan Enter. Selepas ini nombor naik sendiri. Semak dulu nombor terakhir dalam fail gudang.'),go:bGo,at:()=>bAt($('nextNo').parentElement),ok:()=>getList().next>1,show:()=>setList({...getList(),next:51})},
   {bt:true,t:'Masuk senarai',x:()=>'Rumah ini dah siap. Tekan Masuk senarai.',go:bOff,at:()=>$('qAdd'),ok:()=>getList().items.length>0,show:()=>addHouse(false)},
   {bt:true,t:'Kosongkan ext',x:()=>'Rumah tadi kekal di skrin. Kalau rumah seterusnya hampir sama, ubah sikit sahaja. Kalau lain, tekan Kosongkan ext untuk balik ke template.',go:bOff,at:()=>$('qClear'),ok:()=>!hasExt(S),show:clearExt},
+  {bt:true,t:'Flip rumah',x:()=>isPhone()&&!mOpen()?'Rumah sebelah susunannya bertentangan? Tekan ☰.':'Tekan Flip rumah. Kiri jadi kanan untuk semua tingkat, dan tulisan kekal boleh dibaca.',go:()=>{ sel=null; tour.f=!!S.flip },at:()=>isPhone()?mOpen()?$('qFlip2'):$('menuBtn'):$('qFlip'),ok:()=>!!S.flip!==tour.f,show:flipHouse},
   {bt:true,t:'Rumah kedua',x:()=>'Tiada ext pun boleh terus masuk. Tekan Masuk senarai sekali lagi.',go:bOff,at:()=>$('qAdd'),ok:()=>getList().items.length>1,show:()=>addHouse(false)},
   {bt:true,t:'Betulkan rumah lama',x:()=>bText('Tersilap pada rumah pertama? Tekan namanya dalam senarai untuk membukanya semula.'),go:bGo,at:()=>bAt(q1('#lst .nm')),ok:()=>!!S.edit,show:()=>openHouse(getList().items[0].id)},
   {bt:true,t:'Kemas kini',x:()=>'Sekarang boleh ubah rumah ini. Bila siap, tekan Kemas kini. Nombornya kekal sama.',go:bOff,at:()=>$('qAdd'),ok:()=>!S.edit,show:()=>addHouse(false)},
