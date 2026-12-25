@@ -105,7 +105,7 @@ body[data-sheet=batch] aside{display:block;max-height:68dvh}body[data-sheet=batc
   <button id="menuBtn" aria-label="Menu">☰</button>
   <input id="house" size="12" aria-label="Nama rumah">
   <span id="floors"></span>
-  <span id="add"><button id="addBtn" class="phone" aria-expanded="false">+ Tambah</button><span id="adders"><button id="addBox">+ Kotak</button><button id="addDoor">+ Pintu</button><button id="addStair">+ Tangga</button></span><button id="cutBtn">Potong</button><span class="sep wide"></span><button id="qClear">Kosongkan ext</button><button id="qFlip" class="wide">Flip rumah</button><button id="qAdd" class="go">Masuk senarai</button><button class="phone" id="listBtn" data-open="batch">Senarai (0)</button></span>
+  <span id="add"><button id="addBtn" class="phone" aria-expanded="false">+ Tambah</button><span id="adders"><button id="addBox">+ Kotak</button><button id="addDoor">+ Pintu</button><button id="addStair">+ Tangga</button></span><button id="cutBtn">Potong</button><span class="sep wide"></span><button id="qClear">Reset template</button><button id="qFlip" class="wide">Flip rumah</button><button id="qAdd" class="go">Masuk senarai</button><button class="phone" id="listBtn" data-open="batch">Senarai (0)</button></span>
   <button id="undo">Undur</button>
   <span class="gap"></span>
   <span id="menu"><h2>Pelan</h2><button id="new">Baru</button><button id="sample">Contoh 3363</button>
@@ -1064,13 +1064,29 @@ function flipHouse() {
   const safe=!unsaved(); change(()=>{ sel=null; mirror() },true); if (safe&&!S.edit) clean=sig(S);
   toast('Rumah dah di-flip, semua tingkat sekali.');
 }
-async function clearExt() {
-  const t=getTpl().find(t=>t.name===S.tpl);
-  if (!S.items.length) return toast('Belum ada pelan.','Tutup',()=>{});
-  if (!t&&!hasExt(S)) return toast('Tiada ext untuk dikosongkan.','Tutup',()=>{});
-  backup(); change(()=>{ sel=null; if (t) { const {house,edit,tpl,flip}=S; S=norm(clone(t.d)); S.unit='m'; S.house=house; S.tpl=tpl; if (edit) S.edit=edit; fixCuts(); delete S.flip; if (flip) mirror() } else stripExt() },true);
+// Reset template: pulangkan rumah asal sepenuhnya, termasuk bilik yang dah dibuang. Kalau asalnya tak diketahui, tanya sekali; pilihan itu jadi template.
+const roomKey=d=>d.items.filter(i=>i.kind==='bilik'&&i.type!=='ext').map(i=>[i.floor,i.name,i.w.toFixed(2),i.h.toFixed(2)].join()).sort().join('|'); // sama walaupun di-flip
+const roomCount=d=>d.items.filter(i=>i.kind==='bilik'&&i.type!=='ext').length;
+function restore(d,name,flip) {
+  backup(); change(()=>{ sel=null; const {house,edit}=S; S=norm(clone(d)); S.unit='m'; S.house=house; S.tpl=name; if (edit) S.edit=edit; fixCuts(); delete S.flip; if (flip) mirror(); floor=Math.min(floor,S.floors-1) },true);
   if (!S.edit) clean=sig(S);
-  toast(t?`Balik ke template ${t.name}.`:'Semua ext dibuang.');
+}
+async function resetTpl() {
+  if (!S.items.length) return toast('Belum ada pelan.','Tutup',()=>{});
+  const T=getTpl(), t=T.find(t=>t.name===S.tpl);
+  if (t) { restore(t.d,t.name,S.flip); return toast(`Balik ke template ${t.name}.`) }
+  const seen=new Set([roomKey(S)]), H=getList().items.filter(i=>roomCount(i.d)).sort((a,b)=>roomCount(b.d)-roomCount(a.d)||a.no-b.no).filter(i=>{ const k=roomKey(i.d); return !seen.has(k)&&seen.add(k) }).slice(0,5);
+  const a=await ask('Mana satu rumah asal?','App belum tahu template untuk rumah ini. Pilih sekali sahaja, lepas ini Reset template terus balik ke situ.',[
+    ...T.map((t,n)=>['t'+n,'Template '+t.name]),
+    ...H.map((i,n)=>['h'+n,`Block ${i.no}${String(i.d.house||'').trim()?' · '+String(i.d.house).trim():''} (${roomCount(i.d)} bilik)`]),
+    ...(roomCount(S)?[['kini',hasExt(S)?'Rumah di skrin ini, tanpa ext':'Rumah di skrin ini']]:[])]);
+  if (!a) return;
+  if (a[0]==='t') { const t=T[+a.slice(1)]; restore(t.d,t.name,false); return toast(`Balik ke template ${t.name}.`) }
+  const src=a==='kini'?plain(S):H[+a.slice(1)].d, turn=!!src.flip!==!!S.flip, d=withPlan(src,()=>{ stripExt(); return clone(S) });
+  for (const k of ['tpl','flip','edit']) delete d[k]; d.house=''; d.unit='m';
+  const l=getTpl(), base=a==='kini'?'Rumah asal':`Asal block ${H[+a.slice(1)].no}`; let name=base, n=2; while (l.some(t=>t.name.toLowerCase()===name.toLowerCase())) name=`${base} (${n++})`;
+  const ok=setTpl([...l,{name,d}]); restore(d,name,turn);
+  toast(ok?`Balik ke rumah asal. Disimpan sebagai template ${name}.`:'Balik ke rumah asal, tapi simpanan browser penuh.');
 }
 const newItemId=l=>1+l.items.reduce((m,i)=>Math.max(m,i.id||0),0); let lastAdded=0;
 function addHouse(asNew) {
@@ -1202,7 +1218,7 @@ function batchUI(force) {
   $('pNew').hidden=!e; $('lstDxf').textContent=N?`Simpan ${N} rumah ke AutoCAD`:'Simpan ke AutoCAD';
 }
 $('qFlip').onclick=$('qFlip2').onclick=flipHouse;
-$('qClear').onclick=()=>{ sheetTo(''); clearExt() }; $('qAdd').onclick=()=>addHouse(false); $('pNew').onclick=()=>addHouse(true);
+$('qClear').onclick=()=>{ sheetTo(''); resetTpl() }; $('qAdd').onclick=()=>addHouse(false); $('pNew').onclick=()=>addHouse(true);
 $('tplSel').onchange=async e=>{ const t=getTpl()[e.target.value-1]; if (t) await useTpl(t.name); batchUI(true) }; $('find').oninput=()=>batchUI();
 $('tplSave').onclick=$('tplSave2').onclick=saveTpl; $('tplLoad').onclick=$('tplLoad2').onclick=()=>$('tplFile').click();
 $('tplShare').onclick=async()=>{ const t=await pickTpl('Kongsi template mana?','Fail akan keluar. Letak dalam folder kongsi, dan orang lain tekan Muat fail template.'); if (t) tplFile(t) };
@@ -1251,7 +1267,7 @@ const TOUR_LIST=[
   {bt:true,t:'Kongsi template',x:()=>mOpen()?'Kongsi template keluarkan fail untuk diletak dalam folder kongsi. Orang lain tekan Muat fail template untuk ambil.':'Tekan ☰.',go:bOff,at:mAt,wait:()=>!mOpen(),lock:true,show:()=>document.body.classList.add('menu')},
   {bt:true,t:'Nombor block',x:()=>bText('Taip nombor block yang pertama, contohnya 51, dan tekan Enter. Selepas ini nombor naik sendiri. Semak dulu nombor terakhir dalam fail gudang.'),go:bGo,at:()=>bAt($('nextNo').parentElement),ok:()=>getList().next>1,show:()=>setList({...getList(),next:51})},
   {bt:true,t:'Masuk senarai',x:()=>'Rumah ini dah siap. Tekan Masuk senarai.',go:bOff,at:()=>$('qAdd'),ok:()=>getList().items.length>0,show:()=>addHouse(false)},
-  {bt:true,t:'Kosongkan ext',x:()=>'Rumah tadi kekal di skrin. Kalau rumah seterusnya hampir sama, ubah sikit sahaja. Kalau lain, tekan Kosongkan ext untuk balik ke template.',go:bOff,at:()=>$('qClear'),ok:()=>!hasExt(S),show:clearExt},
+  {bt:true,t:'Reset template',x:()=>'Rumah tadi kekal di skrin. Kalau rumah seterusnya hampir sama, ubah sikit sahaja. Kalau lain, tekan Reset template. Ext hilang, dan bilik asal yang dah dibuang pun kembali.',go:bOff,at:()=>$('qClear'),ok:()=>!hasExt(S),show:resetTpl},
   {bt:true,t:'Flip rumah',x:()=>isPhone()&&!mOpen()?'Rumah sebelah susunannya bertentangan? Tekan ☰.':'Tekan Flip rumah. Kiri jadi kanan untuk semua tingkat, dan tulisan kekal boleh dibaca.',go:()=>{ sel=null; tour.f=!!S.flip },at:()=>isPhone()?mOpen()?$('qFlip2'):$('menuBtn'):$('qFlip'),ok:()=>!!S.flip!==tour.f,show:flipHouse},
   {bt:true,t:'Rumah kedua',x:()=>'Tiada ext pun boleh terus masuk. Tekan Masuk senarai sekali lagi.',go:bOff,at:()=>$('qAdd'),ok:()=>getList().items.length>1,show:()=>addHouse(false)},
   {bt:true,t:'Betulkan rumah lama',x:()=>bText('Tersilap pada rumah pertama? Tekan namanya dalam senarai untuk membukanya semula.'),go:bGo,at:()=>bAt(q1('#lst .nm')),ok:()=>!!S.edit,show:()=>openHouse(getList().items[0].id)},
