@@ -33,7 +33,7 @@ header>button{flex:none}
 .drop{position:fixed;top:calc(var(--top) - 2px);z-index:9;width:380px;max-height:calc(100dvh - var(--top) - 12px);overflow:auto;padding:8px;background:#fff;border-radius:4px 4px 16px 16px;box-shadow:0 10px 40px #0009;display:none}
 #menu{left:8px;width:330px}#tplPop{left:var(--rail)}body.menu #menu,body.tpl #tplPop{display:block}
 #menu button{display:flex;align-items:center;width:100%;min-height:54px;padding:6px 10px;background:none;text-align:left}#menu button:hover{background:var(--soft)}
-#menu button>span{flex:1}#menu button small{display:block;font-weight:400}#menu [data-go]::after{content:"›";font-size:22px;color:var(--mut)}
+#menu button>span{flex:1}#menu button small{display:block;font-weight:400}#menu [data-go]:not(.back)::after{content:"›";font-size:22px;color:var(--mut)}
 #menu .pg{display:none}#menu:not([data-pg]) .pg:first-of-type,#menu[data-pg=buka] .buka,#menu[data-pg=simpan] .simpan,#menu[data-pg=tutorial] .tutorial{display:block}
 #menu .back{font-size:17px}#menu .unit{display:flex;align-items:center;min-height:58px;padding:0 10px;font-weight:600}
 #unit{margin-left:auto;display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--line)}#menu #unit button{width:auto;min-width:58px;min-height:42px;padding:0 10px;justify-content:center;font-weight:400;border-radius:8px}#menu #unit button.on{background:var(--navy)}
@@ -527,7 +527,7 @@ function draw(fit=false) {
       el('path',{...st,d:`M${P(s.a)}A${s.r} ${s.r} 0 0 0 ${P(s.b)}`}) }
     else el(s.t==='poly'?'polygon':'polyline',{...st,points:s.p.map(p=>p.join()).join(' '),...(s.dash?{'stroke-dasharray':'8 5'}:{})});
   }
-  if (!items.length && !(all&&pages.length)) el('text',{x:4,y:4,fill:'#e8edf0','font-size':.4,'text-anchor':'middle'},'Tekan + Kotak untuk mula');
+  if (!items.length && !(all&&pages.length)) el('text',{x:4,y:4,fill:'#e8edf0','font-size':.4,'text-anchor':'middle'},'Tekan Kotak untuk mula');
   const order=[...items].sort((a,b)=>(a.kind!=='bilik')-(b.kind!=='bilik') || b.w*b.h-a.w*a.h);
   for (const b of order) {
     el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:b===sel?'#4da3ff':'#fff','fill-opacity':b===sel?.28:0,stroke:b===sel?'#4da3ff':'none','stroke-width':2,'vector-effect':'non-scaling-stroke'});
@@ -1331,7 +1331,7 @@ const mOpen=()=>document.body.classList.contains('menu'), mAt=()=>mOpen()&&inner
 const TOUR_LIST=[
   {bt:true,t:'Simpan sebagai template',x:()=>tOpen()?'Tekan Simpan rumah ini, pilih Simpan rumah asal, dan beri nama.':'Rumah jenis ini akan dipakai lagi? Tekan nama template di atas.',go:()=>{ sel=null; all=false; floor=0 },at:()=>tOpen()?$('tplSave'):$('tplBtn'),ok:()=>getTpl().length>0&&!$('ask').open,
     show:()=>{ setTpl([{name:'Teres latihan',d:withPlan(plain(S),()=>{ stripExt(); return clone(S) })}]); S.tpl='Teres latihan' }},
-  {bt:true,t:'Tukar template',x:()=>tOpen()?'Semua template ada di sini. Tekan nama untuk pakai, ✕ untuk buang. Kongsi keluarkan fail untuk folder kongsi, dan orang lain tekan Muat dari fail.':'Nama di atas ialah template yang sedang dipakai. Tekan.',go:bOff,at:()=>tOpen()&&innerHeight>=600?$('tplPop'):$('tplBtn'),wait:()=>!tOpen(),lock:true,show:()=>popTo('tpl')},
+  {bt:true,t:'Tukar template',x:()=>tOpen()?'Semua template ada di sini. Tekan nama untuk pakai, ✕ untuk buang. Kongsi keluarkan fail untuk folder kongsi, dan orang lain tekan Muat dari fail.':'Nama di atas ialah template yang sedang dipakai. Tekan untuk buka list template.',go:bOff,at:()=>tOpen()?$('tplPop'):$('tplBtn'),wait:()=>!tOpen(),lock:true,show:()=>popTo('tpl')},
   {bt:true,t:'Nombor block',x:()=>bText('Taip nombor block yang pertama, contohnya 51, dan tekan Enter. Selepas ini nombor naik sendiri. Semak dulu nombor terakhir dalam fail gudang.'),go:bGo,at:()=>bAt($('nextNo').parentElement),ok:()=>getList().next>1,show:()=>setList({...getList(),next:51})},
   {bt:true,t:'Masuk senarai',x:()=>'Rumah ini dah siap. Tekan Masuk senarai.',go:bOff,at:()=>$('qAdd'),ok:()=>getList().items.length>0,show:()=>addHouse(false)},
   {bt:true,t:'Reset',x:()=>'Rumah tadi kekal di skrin. Kalau rumah seterusnya hampir sama, ubah sikit sahaja. Kalau lain, tekan Reset. Ext hilang, dan bilik asal yang dah dibuang pun kembali.',go:bOff,at:()=>$('qClear'),ok:()=>!hasExt(S),show:resetTpl},
@@ -1368,7 +1368,7 @@ const TOUR=[
   {t:'Tengok semua tingkat',x:()=>'Tekan Semua. Beginilah susunannya dalam AutoCAD.',at:()=>tabBtn('Semua'),ok:()=>all,show:()=>tabBtn('Semua').click()},
   {t:'Luas dikira sendiri',x:()=>isPhone()&&document.body.dataset.sheet!=='batch'?'Tekan Senarai.':'Rumah asal dan ext diasingkan. Bilik di dalam rumah tidak dikira dua kali.',at:()=>isPhone()&&document.body.dataset.sheet!=='batch'?$('listBtn'):$('areasBox'),wait:()=>isPhone()&&document.body.dataset.sheet!=='batch',show:()=>sheetTo('batch')},
   ...TOUR_LIST,
-  {t:'Menu',x:()=>document.body.classList.contains('menu')?'Simpan ke fail untuk sambung kemudian, dan Buka untuk membukanya semula. Dalam Buka ada juga Pelan lama, iaitu salinan automatik.':'Tekan ☰.',go:()=>sheetTo(''),at:()=>document.body.classList.contains('menu')&&innerHeight>=600?$('menu'):$('menuBtn'),wait:()=>!document.body.classList.contains('menu'),lock:true,show:()=>popTo('menu')},
+  {t:'Menu',x:()=>document.body.classList.contains('menu')?'Simpan ke fail untuk sambung kemudian, dan Buka untuk membukanya semula. Dalam Buka ada juga Pelan lama, iaitu salinan automatik.':'Tekan ☰.',go:()=>sheetTo(''),at:()=>document.body.classList.contains('menu')?$('menu'):$('menuBtn'),wait:()=>!document.body.classList.contains('menu'),lock:true,show:()=>popTo('menu')},
   {t:'Simpan satu pelan',x:()=>!mOpen()?'Tekan ☰ sekali lagi.':$('menu').dataset.pg==='simpan'?'Nak satu pelan ini sahaja, sebagai garisan biasa? Tekan AutoCAD, pelan ini sahaja. Dalam latihan ini, tiada fail dimuat turun.':'Tekan Simpan ke fail.',go:()=>{ tour.saved=false },at:()=>!mOpen()?$('menuBtn'):$('menu').dataset.pg==='simpan'?$('dxf'):q1('#menu [data-go=simpan]'),ok:()=>tour.saved,show:()=>{ tour.saved=true }},
   {t:'Tahniah, dah pandai!',x:()=>'Itu sahaja caranya. Nak ulang, tekan ☰ dan pilih Tutorial.',next:'Mula melukis',last:true}
 ];
@@ -1381,7 +1381,7 @@ function placeTour() {
     const q=e.getBoundingClientRect(), g=e===plan?0:6; l=Math.max(0,q.left-g); t=Math.max(0,q.top-g); r=Math.min(W,q.right+g); b=Math.min(V,q.bottom+g);
     if (e===plan) { if (tour.wide) { x=r-w-8; y=(t+b-h)/2 } else { x=(l+r-w)/2; y=b-h-8 } } // ruang untuk kad ditinggalkan oleh fitView
     else { const m=12, cx=(l+r-w)/2, cy=(t+b-h)/2;
-      if (V-b>=h+m) { x=cx; y=b+m } else if (t>=h+m) { x=cx; y=t-h-m } else if (W-r>=w+m) { x=r+m; y=cy } else if (l>=w+m) { x=l-w-m; y=cy } else { x=cx; y=(t+b)/2>V/2?8:V-h-8 } }
+      if (V-b>=h+m) { x=cx; y=b+m } else if (t>=h+m) { x=cx; y=t-h-m } else if (W-r>=w+m) { x=r+m; y=cy } else if (l>=w+m) { x=l-w-m; y=cy } else { x=e.matches('.drop')&&W>V?W-w-8:cx; y=(t+b)/2>V/2?8:V-h-8 } }
     Object.assign(H.style,{left:l+'px',top:t+'px',width:r-l+'px',height:b-t+'px'});
   } else H.removeAttribute('style');
   const L=has&&!s.lock||has&&s.wait?.()?[[0,0,W,t],[0,b,W,V-b],[0,t,l,b-t],[r,t,W-r,b-t]]:[[0,0,W,V],[0,0,0,0],[0,0,0,0],[0,0,0,0]]; // kunci semua di luar sasaran
