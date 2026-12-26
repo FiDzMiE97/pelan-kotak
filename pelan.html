@@ -85,7 +85,7 @@ dialog{border:0;border-radius:16px;padding:18px;width:min(390px,92vw);max-height
 dialog p{margin:0 0 14px;line-height:1.45}dialog button{display:block;width:100%;min-height:48px;margin-top:8px;text-align:left}dialog small{display:block}
 #ask input{width:100%;min-height:46px;font-size:16px}#ask .bad{color:var(--red);min-height:20px;margin:4px 0 0}
 #toast{position:fixed;left:calc(50% + (var(--rail) - var(--side))/2);bottom:60px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:max-content;max-width:min(560px,calc(100vw - var(--rail) - var(--side) - 20px));padding:12px 14px;border-radius:14px;background:#fff;box-shadow:0 6px 28px #000a;z-index:10;line-height:1.4}
-#msg{flex:1 1 auto}#tbtn{display:flex;gap:8px}#toast button{padding:6px 14px}
+#toast.hint{pointer-events:none}#toast.hint #tbtn{display:none}#msg{flex:1 1 auto}#tbtn{display:flex;gap:8px}#toast button{padding:6px 14px}
 #warn{flex:none;padding:8px 12px;background:#ffe08a}
 #shade{display:none;position:fixed;inset:var(--top) 0 0;background:#0c1216a8;z-index:8}
 /* Latihan */
@@ -125,6 +125,7 @@ body.picked #props .row:last-child{display:none}
 body.menu #shade,body.tpl #shade,body[data-sheet=batch] #shade{display:block}body[data-sheet=batch] #shade{inset:0}
 #toast{left:10px;right:10px;width:auto;max-width:none;transform:none;bottom:calc(var(--bar) + 8px)}#tbtn{flex:1 1 auto}#tbtn button{flex:1;padding:4px 6px;font-size:15px}
 }
+@media(max-width:400px){#sum{font-size:13px;gap:8px;padding:6px 10px}#fit{padding:6px 10px;font-size:14px;min-height:40px}}
 @media(max-width:720px) and (orientation:portrait) and (max-height:600px){:root{--bar:116px}#tools button{min-height:46px;gap:1px}#acts,#selbar .do{margin-top:4px}#listBtn,#qAdd,#selbar .do button{min-height:46px;height:46px}#selbar .who{height:50px}}
 @media(orientation:landscape) and (max-height:520px){
 :root{--bar:0px;--top:52px}body{padding:0 0 0 92px}
@@ -303,6 +304,19 @@ function mergeKey(b) {
   const k=i=>JSON.stringify([i.type,i.name.trim().toUpperCase(),i.open]), me=S.items.indexOf(b);
   const own=b.name.trim().toUpperCase()==='BILIK' || S.items.some((o,n)=>o!==b&&o.kind==='bilik'&&o.floor===b.floor&&k(o)===k(b)&&holds(o,b)&&(n<me||!holds(b,o)));
   return k(b)+(own?me:'');
+}
+// Kumpulan kotak yang bersentuhan dengan b sepanjang dinding, dan belum bergabung dengannya.
+function neighbours(b) {
+  const lap=(i,p,s)=>Math.min(b[p]+b[s],i[p]+i[s])-Math.max(b[p],i[p]), mine=mergeKey(b);
+  return groups(b.floor).filter(g=>mergeKey(g.items[0])!==mine&&g.name.trim().toUpperCase()!=='BILIK'&&g.items.some(i=>{ const x=lap(i,'x','w'), y=lap(i,'y','h'); return x>.05&&Math.abs(y)<.012||y>.05&&Math.abs(x)<.012 }));
+}
+function joinTo(b,o) { // jadi sebahagian daripada bilik o: nama, warna dan cara kira luas yang sama
+  change(()=>{ for (const k of ['name','type','open','hide','luas','main']) if (o[k]===undefined) delete b[k]; else b[k]=o[k] });
+  toast(`Dah bergabung dengan ${o.name}.`);
+}
+function dashed(b) { // ruang terbuka: garisan putus-putus. Bentuk L ikut sekali supaya kekal bergabung.
+  const on=!b.open, its=groups(b.floor).find(g=>g.items.includes(b))?.items||[b];
+  change(()=>its.forEach(i=>i.open=on)); toast(on?`${b.name} jadi garisan putus-putus.`:`${b.name} jadi garisan penuh.`);
 }
 const freshName=base=>{ base=base.trim().replace(/\s+\d+$/,''); const has=t=>S.items.some(i=>i.kind==='bilik'&&i.name.trim().toUpperCase()===t.toUpperCase()); let n=has(base)?2:1; while (has(`${base} ${n}`)) n++; return `${base} ${n}` };
 function groups(f) {
@@ -798,6 +812,36 @@ function cutWalls(path,touch) {
 }
 $('cutBtn').onclick=()=>setCut(!cutting); $('cutDone').onclick=()=>setCut(false);
 
+// Leret dua kali pada garisan (fon), atau klik kanan (tetikus): garisan putus-putus. Sama seperti pilihan Ruang terbuka dalam Ubah.
+// Bilik yang memiliki garisan berdekatan p: yang dipilih dulu, kemudian yang paling kecil.
+function edgeAt(p,tol,hor) {
+  let best=null; for (const h of hor===undefined?[true,false]:[hor]) for (const b of rooms(floor)) {
+    const [P,L,Q,T]=h?['x','w','y','h']:['y','h','x','w'], v=h?p.x:p.y, c=h?p.y:p.x; if (v<b[P]-tol||v>b[P]+b[L]+tol) continue;
+    for (const at of [b[Q],b[Q]+b[T]]) { const d=Math.abs(c-at); if (d>tol) continue;
+      if (!best||d<best.d-.012||Math.abs(d-best.d)<=.012&&(b===sel||best.b!==sel&&b.w*b.h<best.b.w*best.b.h)) best={b,hor:h,at,d} } }
+  return best;
+}
+const SWIPE=350; let lastSwipe=null; // ms: lebih lama daripada ini ialah seretan biasa
+function swipeMove(e) { // true = masih mungkin leretan pada garisan, jadi kotak belum digerakkan
+  const a=act, dx=e.clientX-a.x, dy=e.clientY-a.y;
+  if (a.sw===undefined) { const h=a.hit; a.sw=a.touch&&!all&&!tour&&(h.t==='kosong'||h.t==='kotak'&&h.b.kind==='bilik')?edgeAt(a.p,16/view.k,Math.abs(dx)>Math.abs(dy)):null; a.far=0; a.back=false }
+  const w=a.sw; if (!w) return false;
+  const u=w.hor?dx:dy, q=pt(e); if (Math.abs(a.far-u)>25&&Math.abs(a.far)>25) a.back=true; if (Math.abs(u)>Math.abs(a.far)) a.far=u;
+  if (Math.abs((w.hor?q.y:q.x)-w.at)*view.k>26||!a.back&&e.timeStamp-a.t>SWIPE) { a.sw=null; return false }
+  return true;
+}
+function swipeEnd(a,t) {
+  const w=a.sw, two=a.back||lastSwipe&&t-lastSwipe.t<1200&&lastSwipe.hor===w.hor&&Math.abs(lastSwipe.at-w.at)<.02; lastSwipe=null;
+  if (two) { if (S.items.includes(w.b)) dashed(w.b); return }
+  if (Math.abs(a.far)<25) return draw();
+  lastSwipe={t,hor:w.hor,at:w.at}; draw(); const b=w.b;
+  el('line',{x1:w.hor?b.x:w.at,y1:w.hor?w.at:b.y,x2:w.hor?b.x+b.w:w.at,y2:w.hor?w.at:b.y+b.h,stroke:'#ffd23f','stroke-width':4,'vector-effect':'non-scaling-stroke'});
+  toast('Leret sekali lagi pada garisan ini untuk garisan putus-putus.','Okey',()=>{}); $('toast').className='hint'; // jauh dari garisan, dan sentuhan menembusinya
+  const q=$('wrap').getBoundingClientRect(), y=w.hor?w.at:a.p.y; if ((y-view.y)*view.k>q.height/2) Object.assign($('toast').style,{top:q.top+8+'px',bottom:'auto'}); const mine=lastSwipe; setTimeout(()=>{ if (lastSwipe===mine) { lastSwipe=null; $('toast').hidden=true; if (!act&&!pinch) draw() } },1200);
+}
+plan.oncontextmenu=e=>{ e.preventDefault(); if (e.pointerType==='touch'||touchHeld()||all||cutting||tour) return; const w=edgeAt(pt(e),8/view.k); if (w) dashed(w.b) };
+const touchHeld=()=>fingers.size>0;
+
 const cancelAct=()=>{ if (act?.job) { for (const [i,o] of act.job.base) Object.assign(i,o); act.job.undoRot?.() } act=null; dragging=null; draw() };
 const two=()=>{ const [a,b]=[...fingers.values()]; return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y))} };
 plan.onpointerdown=e=>{
@@ -807,7 +851,7 @@ plan.onpointerdown=e=>{
   tapped=openBox=null; fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try { plan.setPointerCapture(e.pointerId) } catch {}
   if (fingers.size===2) { cancelAct(); const m=two(); pinch={from:pt({clientX:m.x,clientY:m.y}),d:m.d,k:view.k} }
-  else if (fingers.size===1) { const touch=e.pointerType!=='mouse', p=pt(e); act={id:e.pointerId,x:e.clientX,y:e.clientY,p,touch,path:[p],hit:cutting?{t:'potong'}:hit(p,touch),job:null,moved:false} }
+  else if (fingers.size===1) { const touch=e.pointerType!=='mouse', p=pt(e); act={id:e.pointerId,t:e.timeStamp,x:e.clientX,y:e.clientY,p,touch,path:[p],hit:cutting?{t:'potong'}:hit(p,touch),job:null,moved:false} }
 };
 plan.onpointermove=e=>{
   if (!fingers.has(e.pointerId)) { if (e.pointerType==='mouse') { const h=hit(pt(e)); plan.style.cursor=h.t==='kotak'?'move':h.t==='nombor'||h.t==='tingkat'?'pointer':h.t==='tepi'?(h.side==='kiri'||h.side==='kanan'?'ew-resize':'ns-resize'):'grab' } return }
@@ -821,6 +865,7 @@ plan.onpointermove=e=>{
   }
   if (!act.moved) {
     if (Math.hypot(e.clientX-act.x,e.clientY-act.y)<(act.touch?10:4)) return; // tekan sahaja tidak menggerakkan kotak
+    if (swipeMove(e)) return;
     act.moved=true; const h=act.hit;
     if (h.t==='kotak') act.job=mover(h.b,act.p,act.touch?16:10); else if (h.t==='tepi') act.job=resizer(h.b,h.side,act.p);
   }
@@ -832,6 +877,7 @@ plan.onpointerup=e=>{
   if (!act || act.id!==e.pointerId) return;
   const a=act; act=null; dragging=null;
   if (a.hit.t==='potong') { cutWalls(a.path,a.touch); return }
+  if (a.sw&&!a.moved) { lastTap=null; swipeEnd(a,e.timeStamp); return }
   if (a.job) { undo.push(a.job.before); if (undo.length>100) undo.shift(); render() }
   else if (!a.moved) {
     // Tekan dua kali pada kotak: buka Ubah. Tekanan kedua dikira walaupun kena nombor biru yang baru muncul di bawah jari.
@@ -887,7 +933,7 @@ function props() {
     if (canCopyFloor()) add('button',{textContent:copyFloorText(),onclick:copyFloor},w);
     add('button',{textContent:'Buang '+floorName(floor).toLowerCase(),onclick:dropFloor},w);
   }
-  if (!sel) { add('small',{textContent:'Klik dua kali pada kotak untuk ubah nama dan ukuran. Tarik kotak untuk gerakkan, tarik bulatan di tepinya untuk tukar saiz. Roda tetikus untuk zoom. Kotak dengan nama dan warna sama akan bergabung.'}); return }
+  if (!sel) { add('small',{textContent:'Klik dua kali pada kotak untuk ubah nama dan ukuran. Tarik kotak untuk gerakkan, tarik bulatan di tepinya untuk tukar saiz. Roda tetikus untuk zoom. Kotak dengan nama dan warna sama akan bergabung. Klik kanan pada garisan, atau pilih kotak dan tekan P, untuk garisan putus-putus. Ctrl+Z untuk undur.'}); return }
   const b=sel, field=(label,value,set,o={})=>{ const l=add('label',{className:'f'}); add('span',{textContent:label},l);
     const i=add('input',{value,...o},l); i.onchange=()=>set(i.value); return i };
   const size=(label,value,set)=>field(label,value,v=>{ const n=parseFloat(v.replace(',','.')); if (n>0&&Number.isFinite(n)) change(()=>set(n)); else render() },{inputMode:'decimal'});
@@ -900,6 +946,9 @@ function props() {
     e.onchange=()=>change(()=>{ const v=e.value; if (v==='main') rooms(b.floor).forEach(i=>{ if (i.main) delete i.main });
       g.items.forEach(i=>{ i.main=v==='main'; if (v==='main') delete i.luas; else i.luas=v }) });
   }
+  const near=b.kind==='bilik'?neighbours(b):[];
+  if (near.length) { const l=add('label',{className:'f'}); add('span',{textContent:'Gabung dengan'},l); const e=add('select',{},l); add('option',{value:'',textContent:'Tidak'},e);
+    near.forEach((g,n)=>add('option',{value:String(n),textContent:g.name+(g.type==='ext'?' (ext)':g.open?' (terbuka)':'')},e)); e.onchange=()=>{ if (e.value) joinTo(b,near[+e.value].items[0]) } }
   size(`Lebar (${un})`,num(b.w),n=>resize(b,'kanan',n/u));
   if (b.kind!=='pintu') size(`Panjang (${un})`,num(b.h),n=>resize(b,'bawah',n/u));
   if (b.kind==='bilik') {
@@ -1046,7 +1095,7 @@ function ask(title,text,buttons,cancel='Batal') {
 }
 let toastT;
 function toast(t,label='Undur',fn=()=>$('undo').click(),more=[]) { // more: butang lain, [tulisan, fungsi]
-  $('msg').textContent=t; $('tbtn').replaceChildren(...[...more,[label,fn]].map(([textContent,go])=>Object.assign(document.createElement('button'),{textContent,onclick:()=>{ $('toast').hidden=true; go() }})));
+  $('toast').className=''; $('toast').removeAttribute('style'); $('msg').textContent=t; $('tbtn').replaceChildren(...[...more,[label,fn]].map(([textContent,go])=>Object.assign(document.createElement('button'),{textContent,onclick:()=>{ $('toast').hidden=true; go() }})));
   $('toast').hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>$('toast').hidden=true,more.length?15000:8000) }
 const isWork=()=>S.items.length>0 && JSON.stringify(S)!==JSON.stringify(sample());
 const backups=()=>{ try { const l=JSON.parse(localStorage.pelanLama||'[]'); return Array.isArray(l)?l.filter(b=>b&&valid(b.d)):[] } catch { return [] } };
@@ -1432,7 +1481,11 @@ const addItem=b=>change(()=>{ all=false; if (cutting) setCut(false,false); const
 $('addBox').onclick=()=>addItem(R(freshName('Bilik'),floor,0,0,3,3));
 $('addDoor').onclick=()=>addItem(D(floor,0,0,.9,0));
 $('addStair').onclick=()=>addItem(T(floor,0,0,1,3));
-$('undo').onclick=()=>{ if (undo.length) { const n=S.floors; S=JSON.parse(undo.pop()); sel=null; render(S.floors!==n) } };
+let redo=[]; // {s: pelan sebelum diundur, at: pelan selepas diundur}. Hanya sah selagi pelan belum diubah lagi.
+$('undo').onclick=()=>{ if (undo.length) { const n=S.floors, s=JSON.stringify(S); S=JSON.parse(undo.pop()); sel=null; render(S.floors!==n); const at=JSON.stringify(S); redo=redo.at(-1)?.at===s?redo:[]; redo.push({s,at}) } };
+function redoIt() { const r=redo.pop(), n=S.floors; if (!r||r.at!==JSON.stringify(S)) { redo=[]; return } undo.push(r.at); S=JSON.parse(r.s); sel=null; render(S.floors!==n) }
+$('undo').title='Ctrl+Z';
+let typed=''; addEventListener('focusin',e=>typed=e.target.value??'');
 $('new').onclick=()=>replacePlan('Mula pelan baru?',()=>{ S={house:'',unit:S.unit,floors:1,items:[]}; sel=null; floor=0; all=false });
 $('sample').onclick=()=>replacePlan('Tukar ke contoh 3363?',()=>{ S=sample(); sel=null; floor=0; all=false });
 $('house').onchange=e=>change(()=>S.house=e.target.value);
@@ -1446,10 +1499,13 @@ $('file').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if (
 $('pics').onchange=e=>{ $('photos').querySelectorAll('img').forEach(i=>{ URL.revokeObjectURL(i.src); i.remove() });
   for (const f of e.target.files) $('photos').append(Object.assign(new Image(),{src:URL.createObjectURL(f),alt:f.name})) };
 addEventListener('keydown',e=>{
-  if (/INPUT|SELECT/.test(e.target.tagName) || $('ask').open || !$('tour').hidden) return;
+  if ($('ask').open || !$('tour').hidden) return;
+  const k=e.key.toLowerCase(), z=(e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'&&!e.shiftKey?'undo':k==='y'||k==='z'?'redo':''), box=e.target.tagName==='INPUT'&&e.target.type!=='checkbox';
+  if (z&&!edit&&!(box&&e.target.value!==typed)) { e.preventDefault(); if (act||pinch) return; if (box) e.target.blur(); if (z==='undo') $('undo').click(); else redoIt(); return } // sedang menaip: biar medan itu yang undur
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
   if (e.key==='Escape'&&cutting) setCut(false);
   else if (e.key==='Escape'&&popNow()) popTo('');
-  else if ((e.ctrlKey||e.metaKey)&&e.key==='z') { e.preventDefault(); $('undo').click() }
+  else if (k==='p'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat&&sel?.kind==='bilik') dashed(sel);
   else if (e.key==='Delete') del();
   else if (sel&&e.key.startsWith('Arrow')) { e.preventDefault(); const d=e.shiftKey?.01:.1;
     change(()=>{ if (e.key==='ArrowLeft') sel.x-=d; if (e.key==='ArrowRight') sel.x+=d; if (e.key==='ArrowUp') sel.y-=d; if (e.key==='ArrowDown') sel.y+=d }) }
