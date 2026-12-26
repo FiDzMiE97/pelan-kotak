@@ -85,7 +85,7 @@ dialog{border:0;border-radius:16px;padding:18px;width:min(390px,92vw);max-height
 dialog p{margin:0 0 14px;line-height:1.45}dialog button{display:block;width:100%;min-height:48px;margin-top:8px;text-align:left}dialog small{display:block}
 #ask input{width:100%;min-height:46px;font-size:16px}#ask .bad{color:var(--red);min-height:20px;margin:4px 0 0}
 #toast{position:fixed;left:calc(50% + (var(--rail) - var(--side))/2);bottom:60px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:max-content;max-width:min(560px,calc(100vw - var(--rail) - var(--side) - 20px));padding:12px 14px;border-radius:14px;background:#fff;box-shadow:0 6px 28px #000a;z-index:10;line-height:1.4}
-#toast.hint{pointer-events:none}#toast.hint #tbtn{display:none}#msg{flex:1 1 auto}#tbtn{display:flex;gap:8px}#toast button{padding:6px 14px}
+#msg{flex:1 1 auto}#tbtn{display:flex;gap:8px}#toast button{padding:6px 14px}
 #warn{flex:none;padding:8px 12px;background:#ffe08a}
 #shade{display:none;position:fixed;inset:var(--top) 0 0;background:#0c1216a8;z-index:8}
 /* Latihan */
@@ -812,7 +812,7 @@ function cutWalls(path,touch) {
 }
 $('cutBtn').onclick=()=>setCut(!cutting); $('cutDone').onclick=()=>setCut(false);
 
-// Leret dua kali pada garisan (fon), atau klik kanan (tetikus): garisan putus-putus. Sama seperti pilihan Ruang terbuka dalam Ubah.
+// Tekan dan tahan pada garisan (fon), atau klik kanan (tetikus): garisan putus-putus. Sama seperti pilihan Ruang terbuka dalam Ubah.
 // Bilik yang memiliki garisan berdekatan p: yang dipilih dulu, kemudian yang paling kecil.
 function edgeAt(p,tol,hor) {
   let best=null; for (const h of hor===undefined?[true,false]:[hor]) for (const b of rooms(floor)) {
@@ -821,37 +821,27 @@ function edgeAt(p,tol,hor) {
       if (!best||d<best.d-.012||Math.abs(d-best.d)<=.012&&(b===sel||best.b!==sel&&b.w*b.h<best.b.w*best.b.h)) best={b,hor:h,at,d} } }
   return best;
 }
-const SWIPE=350; let lastSwipe=null; // ms: lebih lama daripada ini ialah seretan biasa
-function swipeMove(e) { // true = masih mungkin leretan pada garisan, jadi kotak belum digerakkan
-  const a=act, dx=e.clientX-a.x, dy=e.clientY-a.y;
-  if (a.sw===undefined) { const h=a.hit; a.sw=a.touch&&!all&&!tour&&(h.t==='kosong'||h.t==='kotak'&&h.b.kind==='bilik')?edgeAt(a.p,16/view.k,Math.abs(dx)>Math.abs(dy)):null; a.far=0; a.back=false }
-  const w=a.sw; if (!w) return false;
-  const u=w.hor?dx:dy, q=pt(e); if (Math.abs(a.far-u)>25&&Math.abs(a.far)>25) a.back=true; if (Math.abs(u)>Math.abs(a.far)) a.far=u;
-  if (Math.abs((w.hor?q.y:q.x)-w.at)*view.k>26||!a.back&&e.timeStamp-a.t>SWIPE) { a.sw=null; return false }
-  return true;
+// Jari mesti diam: sebaik ia bergerak, ia jadi seretan biasa. Jadi tak bercanggah dengan gerak kotak atau gerak skrin.
+let holdT; const holdOff=()=>{ clearTimeout(holdT); if (plan.querySelector('.tahan')) draw() };
+function holdOn() {
+  const a=act, h=a.hit; if (!a.touch||all||cutting||tour||!(h.t==='kosong'||h.t==='tepi'||h.t==='kotak'&&h.b.kind==='bilik')) return;
+  const w=edgeAt(a.p,18/view.k); if (!w) return; const b=w.b, still=()=>act===a&&!a.moved;
+  holdT=setTimeout(()=>{ if (!still()) return; // kuning dulu, supaya nampak garisan mana yang kena
+    el('line',{class:'tahan',x1:w.hor?b.x:w.at,y1:w.hor?w.at:b.y,x2:w.hor?b.x+b.w:w.at,y2:w.hor?w.at:b.y+b.h,stroke:'#ffd23f','stroke-width':5,'vector-effect':'non-scaling-stroke'});
+    holdT=setTimeout(()=>{ if (!still()) return; act=null; lastTap=null; try { navigator.vibrate?.(30) } catch {} dashed(b) },350) },200);
 }
-function swipeEnd(a,t) {
-  const w=a.sw, two=a.back||lastSwipe&&t-lastSwipe.t<1200&&lastSwipe.hor===w.hor&&Math.abs(lastSwipe.at-w.at)<.02; lastSwipe=null;
-  if (two) { if (S.items.includes(w.b)) dashed(w.b); return }
-  if (Math.abs(a.far)<25) return draw();
-  lastSwipe={t,hor:w.hor,at:w.at}; draw(); const b=w.b;
-  el('line',{x1:w.hor?b.x:w.at,y1:w.hor?w.at:b.y,x2:w.hor?b.x+b.w:w.at,y2:w.hor?w.at:b.y+b.h,stroke:'#ffd23f','stroke-width':4,'vector-effect':'non-scaling-stroke'});
-  toast('Leret sekali lagi pada garisan ini untuk garisan putus-putus.','Okey',()=>{}); $('toast').className='hint'; // jauh dari garisan, dan sentuhan menembusinya
-  const q=$('wrap').getBoundingClientRect(), y=w.hor?w.at:a.p.y; if ((y-view.y)*view.k>q.height/2) Object.assign($('toast').style,{top:q.top+8+'px',bottom:'auto'}); const mine=lastSwipe; setTimeout(()=>{ if (lastSwipe===mine) { lastSwipe=null; $('toast').hidden=true; if (!act&&!pinch) draw() } },1200);
-}
-plan.oncontextmenu=e=>{ e.preventDefault(); if (e.pointerType==='touch'||touchHeld()||all||cutting||tour) return; const w=edgeAt(pt(e),8/view.k); if (w) dashed(w.b) };
-const touchHeld=()=>fingers.size>0;
+plan.oncontextmenu=e=>{ e.preventDefault(); if (e.pointerType==='touch'||fingers.size||all||cutting||tour) return; const w=edgeAt(pt(e),8/view.k); if (w) dashed(w.b) };
 
-const cancelAct=()=>{ if (act?.job) { for (const [i,o] of act.job.base) Object.assign(i,o); act.job.undoRot?.() } act=null; dragging=null; draw() };
+const cancelAct=()=>{ clearTimeout(holdT); if (act?.job) { for (const [i,o] of act.job.base) Object.assign(i,o); act.job.undoRot?.() } act=null; dragging=null; draw() };
 const two=()=>{ const [a,b]=[...fingers.values()]; return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y))} };
 plan.onpointerdown=e=>{
-  if (e.button>0) return;
+  if (e.button>0) return; holdOff();
   if (e.isPrimary) { if (act?.job) cancelAct(); fingers.clear(); act=pinch=null }
   document.activeElement.blur(); // simpan medan yang sedang ditaip
   tapped=openBox=null; fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try { plan.setPointerCapture(e.pointerId) } catch {}
   if (fingers.size===2) { cancelAct(); const m=two(); pinch={from:pt({clientX:m.x,clientY:m.y}),d:m.d,k:view.k} }
-  else if (fingers.size===1) { const touch=e.pointerType!=='mouse', p=pt(e); act={id:e.pointerId,t:e.timeStamp,x:e.clientX,y:e.clientY,p,touch,path:[p],hit:cutting?{t:'potong'}:hit(p,touch),job:null,moved:false} }
+  else if (fingers.size===1) { const touch=e.pointerType!=='mouse', p=pt(e); act={id:e.pointerId,x:e.clientX,y:e.clientY,p,touch,path:[p],hit:cutting?{t:'potong'}:hit(p,touch),job:null,moved:false}; holdOn() }
 };
 plan.onpointermove=e=>{
   if (!fingers.has(e.pointerId)) { if (e.pointerType==='mouse') { const h=hit(pt(e)); plan.style.cursor=h.t==='kotak'?'move':h.t==='nombor'||h.t==='tingkat'?'pointer':h.t==='tepi'?(h.side==='kiri'||h.side==='kanan'?'ew-resize':'ns-resize'):'grab' } return }
@@ -865,7 +855,7 @@ plan.onpointermove=e=>{
   }
   if (!act.moved) {
     if (Math.hypot(e.clientX-act.x,e.clientY-act.y)<(act.touch?10:4)) return; // tekan sahaja tidak menggerakkan kotak
-    if (swipeMove(e)) return;
+    holdOff();
     act.moved=true; const h=act.hit;
     if (h.t==='kotak') act.job=mover(h.b,act.p,act.touch?16:10); else if (h.t==='tepi') act.job=resizer(h.b,h.side,act.p);
   }
@@ -877,7 +867,7 @@ plan.onpointerup=e=>{
   if (!act || act.id!==e.pointerId) return;
   const a=act; act=null; dragging=null;
   if (a.hit.t==='potong') { cutWalls(a.path,a.touch); return }
-  if (a.sw&&!a.moved) { lastTap=null; swipeEnd(a,e.timeStamp); return }
+  holdOff();
   if (a.job) { undo.push(a.job.before); if (undo.length>100) undo.shift(); render() }
   else if (!a.moved) {
     // Tekan dua kali pada kotak: buka Ubah. Tekanan kedua dikira walaupun kena nombor biru yang baru muncul di bawah jari.
@@ -1095,7 +1085,7 @@ function ask(title,text,buttons,cancel='Batal') {
 }
 let toastT;
 function toast(t,label='Undur',fn=()=>$('undo').click(),more=[]) { // more: butang lain, [tulisan, fungsi]
-  $('toast').className=''; $('toast').removeAttribute('style'); $('msg').textContent=t; $('tbtn').replaceChildren(...[...more,[label,fn]].map(([textContent,go])=>Object.assign(document.createElement('button'),{textContent,onclick:()=>{ $('toast').hidden=true; go() }})));
+  $('msg').textContent=t; $('tbtn').replaceChildren(...[...more,[label,fn]].map(([textContent,go])=>Object.assign(document.createElement('button'),{textContent,onclick:()=>{ $('toast').hidden=true; go() }})));
   $('toast').hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>$('toast').hidden=true,more.length?15000:8000) }
 const isWork=()=>S.items.length>0 && JSON.stringify(S)!==JSON.stringify(sample());
 const backups=()=>{ try { const l=JSON.parse(localStorage.pelanLama||'[]'); return Array.isArray(l)?l.filter(b=>b&&valid(b.d)):[] } catch { return [] } };
