@@ -1,6 +1,14 @@
-# Pelan Kotak
+# XpressCAD
 
-Web satu fail (`pelan.html`) untuk melukis pelan rumah dengan menyusun kotak, kemudian simpan ke AutoCAD (DXF). Buka terus dalam Chrome atau Edge, tanpa pemasangan.
+(Dahulu Pelan Kotak.) Web satu fail (`index.html`) untuk melukis pelan rumah dengan menyusun kotak, kemudian simpan ke AutoCAD (DXF).
+
+**Buka app:** https://fidzmie97.github.io/pelan-kotak/
+
+## Pasang
+- **Android / PC (Chrome atau Edge):** ☰ > Pasang sebagai app.
+- **iPhone (Safari):** Share > Add to Home Screen.
+
+`pelan.html` ialah alamat lama dan terus membuka app baru. Pelan lama kekal kerana kunci simpanan (`pelan`, `pelanLama` dan lain-lain) tidak ditukar.
 
 ## Keputusan setakat ini
 - Semuanya kotak: putih = asal, merah = ext. Kotak dengan nama dan warna sama bergabung.

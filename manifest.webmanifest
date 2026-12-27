@@ -1,0 +1,2 @@
+{"id":"./","name":"XpressCAD","short_name":"XpressCAD","description":"Lukis pelan rumah dengan kotak dan simpan ke AutoCAD","lang":"ms","start_url":"./","scope":"./","display":"standalone","background_color":"#212830","theme_color":"#ffffff",
+"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
