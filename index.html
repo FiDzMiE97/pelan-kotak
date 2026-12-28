@@ -1423,7 +1423,7 @@ function flipHouse() {
 const roomKey=d=>d.items.filter(i=>i.kind==='bilik'&&i.type!=='ext').map(i=>[i.floor,i.name,i.w.toFixed(2),i.h.toFixed(2)].join()).sort().join('|'); // sama walaupun di-flip
 const roomCount=d=>d.items.filter(i=>i.kind==='bilik'&&i.type!=='ext').length;
 function restore(d,name,flip) {
-  backup(); change(()=>{ sel=null; const {house,edit}=S; S=norm(clone(d)); S.unit='m'; S.house=house; S.tpl=name; if (edit) S.edit=edit; fixCuts(); delete S.flip; if (flip) mirror(); floor=Math.min(floor,S.floors-1) },true);
+  backup(); change(()=>{ sel=null; const {house,edit,tindih,kira}=S; S=norm(clone(d)); S.unit='m'; S.house=house; if (tindih&&!S.tindih) { S.tindih=1; if (kira) S.kira=1 } /* pilihan kiraan baru kekal */ S.tpl=name; if (edit) S.edit=edit; fixCuts(); delete S.flip; if (flip) mirror(); floor=Math.min(floor,S.floors-1) },true);
   if (!S.edit) clean=sig(S);
 }
 async function resetTpl() {
