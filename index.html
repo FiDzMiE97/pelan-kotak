@@ -1270,12 +1270,18 @@ function dxf(list) { // list: [{no,d}] = setiap rumah jadi satu block bernama no
   g(0,'LTYPE',2,'DASHED',70,0,3,'Dashed __ __',72,65,73,2,40,n(.45),49,n(.3),49,n(-.15));
   g(0,'LTYPE',2,'PINTU',70,0,3,'Pintu _ _ _',72,65,73,2,40,n(.12),49,n(.08),49,n(-.04),0,'ENDTAB');
   g(0,'TABLE',2,'LAYER',70,5); for (const [l,c] of [['0',7],['ASAL',7],['EXT',1],['LABEL',7],['DIMENSI',7]]) g(0,'LAYER',2,l,70,0,62,c,6,'CONTINUOUS');
-  g(0,'ENDTAB',0,'TABLE',2,'STYLE',70,1,0,'STYLE',2,'PELAN',70,0,40,0,41,1,50,0,71,0,42,n(.2),3,'arial.ttf',4,'',0,'ENDTAB');
+  g(0,'ENDTAB',0,'TABLE',2,'STYLE',70,2); for (const st of ['STANDARD','PELAN']) g(0,'STYLE',2,st,70,0,40,0,41,1,50,0,71,0,42,n(.2),3,'arial.ttf',4,''); g(0,'ENDTAB'); // STANDARD pun Arial: selepas EXPLODE tulisan boleh jatuh ke STANDARD, dan font asalnya tiada ²
   g(0,'TABLE',2,'DIMSTYLE',70,1,0,'DIMSTYLE',2,'PELAN',70,0,3,'',4,'',5,'',6,'',7,'',40,1,41,n(DIM.arrow),42,0,43,n(.55),44,n(DIM.bar),45,10**-UNIT[S.unit][1],46,0,47,0,48,0,
     140,n(DIM.txt),141,0,142,0,143,25.4,144,1,145,0,146,1,147,n(DIM.gap),71,0,72,0,73,1,74,1,75,0,76,0,77,0,78,0,170,0,171,2,172,1,173,0,174,1,175,0,176,0,177,0,178,0,0,'ENDTAB',0,'ENDSEC');
   const dims=[], one=list?null:sheet();
   const jobs=list?list.map(({no,d})=>withPlan(d,()=>{ const pages=sheet(), x0=Math.min(...pages.map(p=>p.x)), y1=Math.max(...pages.map(p=>p.y+p.h)); return {no,pages,x0,y1,w:Math.max(...pages.map(p=>p.x+p.w))-x0,h:y1-Math.min(...pages.map(p=>p.y))} })):[{pages:one,x0:0,y1:0}];
-  const txt=(s,layer,X,Y)=>g(0,'TEXT',8,layer,10,X(s.x),20,Y(s.y),30,0,40,n(s.h),1,esc(s.s),50,s.rot,7,'PELAN',72,1,11,X(s.x),21,Y(s.y),31,0,73,2);
+  const put=(t,layer,x,y,h,rot,just)=>g(0,'TEXT',8,layer,10,x,20,y,30,0,40,n(h),1,esc(t),50,rot,7,'PELAN',72,just,11,x,21,y,31,0,73,2);
+  // ² tiada dalam banyak font AutoCAD (keluar sebagai ?), jadi 2 kecil ditulis berasingan dan dinaikkan. Sambungannya dijajar kanan dan kiri supaya rapat dalam apa-apa font.
+  const lebar=t=>[...t].reduce((w,c)=>w+(c==='m'?1.163:c==='('||c===')'?.465:c===' '||c==='.'?.388:.777),0);
+  const txt=(s,layer,X,Y)=>{
+    const i=s.s.indexOf('²'); if (i<0) return put(s.s,layer,X(s.x),Y(s.y),s.h,s.rot,1);
+    const a=s.s.slice(0,i), b=s.s.slice(i+1), r=s.rot*Math.PI/180, two=.58, W=lebar(a)+two+lebar(b), at=(d,u)=>[+(X(s.x)+n(s.h*(d*Math.cos(r)-u*Math.sin(r)))).toFixed(6),+(Y(s.y)+n(s.h*(d*Math.sin(r)+u*Math.cos(r)))).toFixed(6)], x=lebar(a)-W/2;
+    put(a,layer,...at(x,0),s.h,s.rot,2); put('2',layer,...at(x+.06,.4),s.h*.58,s.rot,0); if (b) put(b,layer,...at(x+two,0),s.h,s.rot,0) };
   // Setiap dim R12 perlukan blok sendiri (*D1, *D2 ...) yang menyimpan rupanya.
   g(0,'SECTION',2,'BLOCKS');
   for (const {pages,x0,y1} of jobs) for (const {sh,dx} of pages) for (const s of sh) if (s.t==='dim') {
