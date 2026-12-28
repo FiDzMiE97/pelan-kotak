@@ -383,7 +383,7 @@ function mainGroup(gs) {
   for (const n of MAIN) { const g=c.find(g=>nm(g).includes(n)); if (g) return g }
   return c.find(g=>g.area>big-.01&&MAYBE.includes(nm(g)));
 }
-const houseArea = f => { const a=rooms(f).filter(solid), hole=rooms(f).filter(v=>v.void&&!a.some(o=>holds(v,o))); return region(a.filter(b=>areaMode(b)!=='own'),[...a.filter(b=>areaMode(b)==='own'),...hole]).area };
+const houseArea = f => { const a=rooms(f).filter(solid), hole=rooms(f).filter(v=>v.void&&!a.some(o=>holds(v,o)&&!holds(o,v))); return region(a.filter(b=>areaMode(b)!=='own'),[...a.filter(b=>areaMode(b)==='own'),...hole]).area };
 const extArea = f => extNet(rooms(f).filter(b=>b.type==='ext'),f);
 const m2 = a => round2(a).toFixed(2)+' m²';
 
@@ -999,7 +999,10 @@ const outWalls=()=>{
   const segs=(loops,v)=>loops.flatMap(l=>l.map((p,i)=>{ const q=l[(i+1)%l.length], hor=p[1]===q[1];
     return {v,hor,at:hor?p[1]:p[0],a:Math.min(hor?p[0]:p[1],hor?q[0]:q[1]),b:Math.max(hor?p[0]:p[1],hor?q[0]:q[1]),n:hor?-Math.sign(q[0]-p[0]):Math.sign(q[1]-p[1])} })).filter(s=>s.b-s.a>=MIN);
   const F=segs(region(rooms(floor).filter(b=>!b.void)).loops,false);
-  return [...F,...segs(groups(floor).filter(g=>g.void).flatMap(g=>g.loops),true).filter(s=>!F.some(o=>o.hor===s.hor&&Math.abs(o.at-s.at)<.012&&Math.min(o.b,s.b)-Math.max(o.a,s.a)>.05))];
+  // Dinding bilik yang menghadap void sudah boleh ditarik dari F, jadi bahagian itu ditolak. Tepi void yang rapat pada dinding luar rumah kekal, dan didahulukan.
+  const V=segs(groups(floor).filter(g=>g.void).flatMap(g=>g.loops),true).flatMap(s=>F.filter(o=>o.hor===s.hor&&o.n!==s.n&&Math.abs(o.at-s.at)<.012).reduce((bits,o)=>
+    bits.flatMap(k=>Math.min(o.b,k.b)-Math.max(o.a,k.a)<=.05?[k]:[{...k,b:o.a},{...k,a:o.b}].filter(k=>k.b-k.a>=MIN)),[s]));
+  return [...V,...F];
 };
 function wallAt(p,tol) {
   let best=null; for (const s of outWalls()) { const c=s.hor?p.y:p.x, v=s.hor?p.x:p.y, d=Math.hypot(c-s.at,Math.max(0,s.a-v,v-s.b)); if (d<tol&&(!best||d<best.d)) best={s,d} }
