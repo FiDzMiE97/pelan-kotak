@@ -1240,6 +1240,7 @@ function areas() {
 }
 const goFloor=f=>{ all=false; floor=f; sel=null; render(true) };
 function render(fit=false) {
+  if (sel&&!S.items.includes(sel)) sel=null; // pelan baru ditukar (contohnya Undur): kotak yang dipilih tadi dah tiada
   tidy();
   S.items=S.items.filter(i=>i.kind!=='potong'||hostOf(i)); // dinding dah tiada: buang potongannya
   if (all && cutting) setCut(false,false); if (all && pulling) setPull(false,false);
