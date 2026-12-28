@@ -126,7 +126,7 @@ body[data-sheet=batch] aside{max-height:82dvh}body[data-sheet=batch] #batch,body
 #lst{max-height:none}#areasBox{margin-top:18px}
 body.picked #props .row:last-child{display:none}
 body.menu #shade,body.tpl #shade,body[data-sheet=batch] #shade{display:block}body[data-sheet=batch] #shade{inset:0}
-#toast{left:10px;right:10px;width:auto;max-width:none;transform:none;bottom:calc(var(--bar) + 8px)}#tbtn{flex:1 1 auto}#tbtn button{flex:1;padding:4px 6px;font-size:15px}
+#toast{left:10px;right:10px;width:auto;max-width:none;transform:none;bottom:calc(var(--bar) + 8px)}#tbtn{flex:1 1 auto;flex-wrap:wrap}#tbtn button{flex:1 1 40%;padding:4px 6px;font-size:15px}
 }
 @media(max-width:400px){#sum{font-size:13px;gap:8px;padding:6px 10px}#fit{padding:6px 10px;font-size:14px;min-height:40px}}
 @media(max-width:720px) and (orientation:portrait) and (max-height:600px){:root{--bar:116px}#tools button{min-height:46px;gap:1px}#acts,#selbar .do{margin-top:4px}#listBtn,#qAdd,#selbar .do button{min-height:46px;height:46px}#selbar .who{height:50px}}
@@ -265,7 +265,52 @@ function tidy() {
 const rooms = f => S.items.filter(b => b.floor===f && b.kind==='bilik');
 
 // Gabung kotak (tolak `minus`) -> luas, garis luar, dan segi empat terbesar untuk label.
+// ---------- Sudut serong ----------
+// b.serong={ka|na|nb|kb:[dx,dy]}: kiri/kanan (k/n) atas/bawah (a/b). Kotak kekal petak; segi tiga di sudut itu ditolak daripada seluruh kumpulannya.
+const SUDUT={ka:'kiri atas',na:'kanan atas',nb:'kanan bawah',kb:'kiri bawah'};
+const serongOf=b=>b.serong&&typeof b.serong==='object'?Object.keys(SUDUT).filter(k=>Array.isArray(b.serong[k])&&b.serong[k].length===2&&b.serong[k].every(v=>Number.isFinite(v)&&v>.004)):[];
+const sudutAt=(b,k)=>[k[0]==='n'?b.x+b.w:b.x,k[1]==='b'?b.y+b.h:b.y];
+const segitiga=b=>serongOf(b).map(k=>{ const [x,y]=sudutAt(b,k), [dx,dy]=b.serong[k]; return [[x,y],[x+(k[0]==='n'?-dx:dx),y],[x,y+(k[1]==='b'?-dy:dy)]] });
+const dalamTiga=([a,b,c],x,y)=>{ const s=(p,q)=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]), u=s(a,b), v=s(b,c), w=s(c,a); return u>0&&v>0&&w>0||u<0&&v<0&&w<0 };
+function setSerong(b,k,v) { const n={...b.serong}; if (v) n[k]=v; else delete n[k]; if (Object.keys(n).length) b.serong=n; else delete b.serong }
+// Sama seperti region(), tetapi untuk garisan ke mana-mana arah: pecahkan semua tepi di persilangan, simpan yang memisahkan dalam dan luar.
+// Kalau serong lalu terlalu dekat dengan satu bucu (bawah 1 mm) sampai garisannya tak bertutup, serong dianjak sedikit dan dikira semula.
+function regionSerong(boxes,minus) { let o; for (let n=0;n<6;n++) { o=kiraSerong(boxes,minus,n*.0007); if (o.ok) break } return o }
+function kiraSerong(boxes,minus,anjak) {
+  const E=2e-4, D0=6e-4, R=v=>Math.round(v*1e6)/1e6, geser=t=>anjak?[t[0],t[1].map((v,i)=>v+Math.sign(v-t[0][i])*anjak),t[2].map((v,i)=>v+Math.sign(v-t[0][i])*anjak)]:t, bundle=bs=>{ const m=new Map(); for (const b of bs) { const k=b.kind==='bilik'?mergeKey(b):'-'; if (!m.has(k)) m.set(k,{bs:[],ts:[]}); const o=m.get(k); o.bs.push(b); o.ts.push(...segitiga(b).map(geser)) } return [...m.values()] };
+  const A=bundle(boxes), M=bundle(minus), has=(o,x,y)=>o.bs.some(b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)&&!o.ts.some(t=>dalamTiga(t,x,y)), inside=(x,y)=>A.some(o=>has(o,x,y))&&!M.some(o=>has(o,x,y));
+  const seen=new Set(), segs=[], put=(p,q)=>{ p=p.map(R); q=q.map(R); if (p[0]>q[0]||p[0]===q[0]&&p[1]>q[1]) [p,q]=[q,p]; const k=p+';'+q; if (!seen.has(k)&&(p[0]!==q[0]||p[1]!==q[1])) { seen.add(k); segs.push([p,q]) } };
+  for (const o of [...A,...M]) { for (const b of o.bs) { const X=b.x+b.w, Y=b.y+b.h; put([b.x,b.y],[X,b.y]); put([X,b.y],[X,Y]); put([b.x,Y],[X,Y]); put([b.x,b.y],[b.x,Y]) } for (const [a,b,c] of o.ts) { put(a,b); put(b,c); put(a,c) } }
+  const cuts=segs.map(()=>[]), titik=segs.flat(); let ok=true;
+  for (let i=0;i<segs.length;i++) for (let j=i+1;j<segs.length;j++) {
+    const [p,q]=segs[i], [u,v]=segs[j]; if (Math.max(p[0],q[0])<Math.min(u[0],v[0])-E||Math.max(u[0],v[0])<Math.min(p[0],q[0])-E||Math.max(p[1],q[1])<Math.min(u[1],v[1])-E||Math.max(u[1],v[1])<Math.min(p[1],q[1])-E) continue;
+    const dx=q[0]-p[0], dy=q[1]-p[1], ex=v[0]-u[0], ey=v[1]-u[1], D=dx*ey-dy*ex, Lp=Math.hypot(dx,dy), Lu=Math.hypot(ex,ey);
+    if (Math.abs(D)>1e-9*Lp*Lu) { const t=((u[0]-p[0])*ey-(u[1]-p[1])*ex)/D, w=((u[0]-p[0])*dy-(u[1]-p[1])*dx)/D; if (t>-D0/Lp&&t<1+D0/Lp&&w>-D0/Lu&&w<1+D0/Lu) {
+      let z=[p[0]+dx*t,p[1]+dy*t]; for (const e of [p,q,u,v]) if (Math.hypot(e[0]-z[0],e[1]-z[1])<D0) { z=e; break } z=dx===0?[p[0],R(z[1])]:ex===0?[u[0],R(z[1])]:[R(z[0]),R(z[1])]; if (dy===0) z[1]=p[1]; else if (ey===0) z[1]=u[1]; z=[...z]; const c=titik.find(e=>Math.hypot(e[0]-z[0],e[1]-z[1])<D0); if (c) z=c; else titik.push(z); cuts[i].push(z); cuts[j].push(z) } }
+    else if (Math.abs((u[0]-p[0])*dy-(u[1]-p[1])*dx)/Lp<E) { cuts[i].push(u,v); cuts[j].push(p,q) }
+  }
+  const next=new Map(), done=new Set(), link=(a,b)=>{ const k=a.join(); if (!next.has(k)) next.set(k,[]); next.get(k).push(b) }; let area=0;
+  segs.forEach(([p,q],i)=>{ const L=Math.hypot(q[0]-p[0],q[1]-p[1]), ux=(q[0]-p[0])/L, uy=(q[1]-p[1])/L, at=z=>(z[0]-p[0])*ux+(z[1]-p[1])*uy;
+    const pts=[p,...cuts[i].filter(z=>at(z)>E&&at(z)<L-E).sort((a,b)=>at(a)-at(b)),q];
+    for (let n=1;n<pts.length;n++) { const a=pts[n-1], b=pts[n]; if (at(b)-at(a)<E) { pts[n]=a; continue } const id=a+';'+b; if (done.has(id)) continue; done.add(id);
+      const mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2, kanan=inside(mx-uy*E,my+ux*E), kiri=inside(mx+uy*E,my-ux*E); if (kanan===kiri) continue; if (kanan) link(a,b); else link(b,a) } });
+  const loops=[]; for (const [k0] of next) while (next.get(k0)?.length) { const pts=[]; let k=k0, from=null;
+    for (let g=0;g<1e5;g++) { const outs=next.get(k); if (!outs?.length) { ok=false; break } const c=k.split(',').map(Number); let n=0;
+      if (outs.length>1&&from) { const ang=z=>{ const a=Math.atan2(c[1]-from[1],c[0]-from[0]), b=Math.atan2(z[1]-c[1],z[0]-c[0]); let d=b-a; while (d<=-Math.PI) d+=2*Math.PI; while (d>Math.PI) d-=2*Math.PI; return d }; n=outs.reduce((m,z,i)=>ang(z)>ang(outs[m])?i:m,0) }
+      const z=outs.splice(n,1)[0]; pts.push(c); from=c; k=z.join(); if (k===k0) break }
+    if (pts.length<3) continue; pts.forEach((p,i)=>{ const q=pts[(i+1)%pts.length]; area+=(p[0]*q[1]-q[0]*p[1])/2 });
+    const l=pts.filter((p,i)=>{ const a=pts.at(i-1), b=pts[(i+1)%pts.length]; return Math.abs((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))>3e-5*Math.hypot(b[0]-a[0],b[1]-a[1]) }); if (l.length>2) loops.push(l) }
+  // Segi empat terbesar untuk label: petak kecil yang semua penjurunya di dalam.
+  let best=null; const V=loops.flat(), uniq=a=>a.sort((p,q)=>p-q).filter((v,i)=>!i||v-a[i-1]>.002), extra=(k)=>loops.flatMap(l=>l.flatMap((p,i)=>{ const q=l[(i+1)%l.length]; return p[0]!==q[0]&&p[1]!==q[1]?[.25,.5,.75].map(t=>p[k]+(q[k]-p[k])*t):[] }));
+  const xs=uniq([...V.map(p=>p[0]),...extra(0)]), ys=uniq([...V.map(p=>p[1]),...extra(1)]), e=1e-3;
+  const cell=xs.slice(0,-1).map((x,i)=>ys.slice(0,-1).map((y,j)=>{ const X=xs[i+1], Y=ys[j+1]; return [[x+e,y+e],[X-e,y+e],[x+e,Y-e],[X-e,Y-e],[(x+X)/2,(y+Y)/2]].every(p=>inside(...p)) }));
+  cell.forEach((col,i)=>col.forEach((c,j)=>{ if (!c) return; let jm=ys.length-1; for (let k=i;k<xs.length-1&&cell[k][j];k++) { let m=j; while (m<jm&&cell[k][m]) m++; jm=m; const w=xs[k+1]-xs[i], h=ys[jm]-ys[j]; if (!best||w*h>best.w*best.h) best={x:xs[i],y:ys[j],w,h} } }));
+  return {area:Math.max(0,area),loops,best,ok};
+}
+const bucu=b=>serongOf(b).length?regionSerong([b],[]).loops[0]||[]:[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];
+const luasKotak=b=>serongOf(b).length?regionSerong([b],[]).area:b.w*b.h;
 function region(boxes, minus=[]) {
+  if (boxes.some(b=>b.serong&&serongOf(b).length)||minus.some(b=>b.serong&&serongOf(b).length)) return regionSerong(boxes,minus);
   const all = [...boxes,...minus];
   const uniq = a => a.sort((p,q)=>p-q).filter((v,i)=>!i || v-a[i-1]>.002);
   const xs = uniq(all.flatMap(b=>[b.x,b.x+b.w])), ys = uniq(all.flatMap(b=>[b.y,b.y+b.h]));
@@ -430,7 +475,9 @@ function openings(f) {
 }
 function walls(gs,f) {
   const seg=[], out=[], doors=openings(f), cuts=S.items.filter(b=>b.floor===f&&b.kind==='potong').map(b=>({own:b.own,hor:b.hor,at:b.hor?b.y:b.x,a:b.hor?b.x:b.y,b:b.hor?b.x+b.w:b.y+b.h}));
+  const miring=[];
   for (const g of gs) for (const l of g.loops) l.forEach((p,n)=>{ const q=l[(n+1)%l.length], hor=p[1]===q[1], [a,b]=hor?[p[0],q[0]]:[p[1],q[1]];
+    if (serongLine(p,q)) { miring.push({p:p[0]<q[0]?[p,q]:[q,p],layer:g.type==='ext'?'EXT':'ASAL',dash:g.open,pr:g.void?0:g.type==='ext'?1:g.open?2:3}); return }
     seg.push({hor,at:hor?p[1]:p[0],a:Math.min(a,b),b:Math.max(a,b),v:g.void||!!S.tindih,boxes:g.items,layer:g.type==='ext'?'EXT':'ASAL',dash:g.open,pr:g.void?0:g.type==='ext'?1:g.open?2:3}) });
   for (const hor of [true,false]) {
     const list=seg.filter(s=>s.hor===hor).sort((p,q)=>p.at-q.at);
@@ -448,10 +495,17 @@ function walls(gs,f) {
       flush();
     }
   }
+  while (miring.length) { // tepi serong yang dikongsi dua bentuk: pecah di setiap hujung, lukis sekali
+    const [p,q]=miring[0].p, L=Math.hypot(q[0]-p[0],q[1]-p[1]), u=[(q[0]-p[0])/L,(q[1]-p[1])/L], at=z=>(z[0]-p[0])*u[0]+(z[1]-p[1])*u[1], off=z=>Math.abs((z[0]-p[0])*u[1]-(z[1]-p[1])*u[0]);
+    const row=miring.filter(s=>s.p.every(z=>off(z)<.003)).map(s=>({...s,a:at(s.p[0]),b:at(s.p[1])})); for (const s of [...miring]) if (s.p.every(z=>off(z)<.003)) miring.splice(miring.indexOf(s),1);
+    const pts=row.flatMap(s=>[[s.a,s.p[0]],[s.b,s.p[1]]]).sort((a,b)=>a[0]-b[0]).filter((v,i,A)=>!i||v[0]-A[i-1][0]>.002);
+    for (let i=1;i<pts.length;i++) { const m=(pts[i-1][0]+pts[i][0])/2, top=row.filter(s=>m>s.a&&m<s.b).sort((a,b)=>b.pr-a.pr)[0]; if (top) out.push({t:'line',layer:top.layer,dash:top.dash,miring:true,p:[pts[i-1][1],pts[i][1]]}) }
+  }
   return out;
 }
+const serongLine=(p,q)=>p[0]!==q[0]&&p[1]!==q[1];
 // Silang X untuk void: dari hujung sisi kiri ke hujung sisi kanan, macam pelan bangunan. Kalau terkeluar dari bentuknya, cuba sisi atas dan bawah.
-const inLoops=(ls,[x,y])=>ls.reduce((c,l)=>l.reduce((c,p,n)=>{ const q=l[(n+1)%l.length]; return (p[1]>y)!==(q[1]>y)&&x<p[0]?!c:c },c),false);
+const inLoops=(ls,[x,y])=>ls.reduce((c,l)=>l.reduce((c,p,n)=>{ const q=l[(n+1)%l.length]; return (p[1]>y)!==(q[1]>y)&&x<p[0]+(y-p[1])*(q[0]-p[0])/(q[1]-p[1])?!c:c },c),false);
 function crosses(g) {
   const E=.01, inn=p=>inLoops(g.loops,p);
   const ok=([a,b])=>{ for (let i=1;i<60;i++) if (!inn([a[0]+(b[0]-a[0])*i/60,a[1]+(b[1]-a[1])*i/60])) return false; return true };
@@ -505,7 +559,8 @@ function chains(gs,hor) {
   const bands=uniq(pts.map(p=>p[Q])); let rows=[];
   for (let i=1;i<bands.length;i++) {
     const m=(bands[i-1]+bands[i])/2, cut=[];
-    for (const g of [...gs,...voids]) for (const l of g.loops) l.forEach((a,n)=>{ const b=l[(n+1)%l.length]; if (a[P]===b[P]&&m>Math.min(a[Q],b[Q])&&m<Math.max(a[Q],b[Q])&&(!g.void||pts.some(p=>Math.abs(p[P]-a[P])<.012))) cut.push(a[P]) }); // tepi void hanya memecahkan dim di bucu bilik atau ext
+    for (const g of [...gs,...voids]) for (const l of g.loops) l.forEach((a,n)=>{ const b=l[(n+1)%l.length]; if (a[P]===b[P]&&m>Math.min(a[Q],b[Q])&&m<Math.max(a[Q],b[Q])&&(!g.void||pts.some(p=>Math.abs(p[P]-a[P])<.012))) cut.push(a[P]);
+      else if (serongLine(a,b)&&m>Math.min(a[Q],b[Q])&&m<Math.max(a[Q],b[Q])) for (const z of [a,b]) if (!g.void||pts.some(p=>Math.abs(p[P]-z[P])<.012)) cut.push(z[P]) }); // tepi void hanya memecahkan dim di bucu bilik atau ext
     if (cut.length) rows.push(uniq([start,...cut]));
   }
   // Ext yang bersambung dengan void: pecahkan dim di setiap bucunya (4.00 + 3.05, bukan 4.00 dan 7.05).
@@ -575,7 +630,8 @@ function shapes(f) {
       out.push({t:'line',layer:L,p:[[x,y],[x+b.w*Math.cos(k),y-b.w*Math.sin(k)]],door:true});
     }
   }
-  const all_=gs.flatMap(g=>g.loops.flat()), X=all_.map(p=>p[0]), Y=all_.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y);
+  const all_=gs.flatMap(g=>g.loops.flat()); if (!all_.length) return []; // tiada bentuk yang tinggal
+  const X=all_.map(p=>p[0]), Y=all_.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y);
   let gapY=y0-.6, gapX=x0-.8;
   for (const c of dimRows(gs,true)) gapY-=.55+dimChain(c,true,gapY,out);
   for (const c of dimRows(gs,false)) gapX-=1.1+dimChain(c,false,gapX,out);
@@ -637,7 +693,7 @@ function draw(fit=false) {
   const order=[...items].sort((a,b)=>(a.kind!=='bilik')-(b.kind!=='bilik') || b.w*b.h-a.w*a.h);
   const mates=sel&&items.includes(sel)?piece(sel):[]; // bahagian lain dalam bentuk yang sama
   for (const b of order) {
-    el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:mates.includes(b)?'#4da3ff':'#fff','fill-opacity':b===sel?.28:mates.includes(b)?.12:0,stroke:b===sel?'#4da3ff':'none','stroke-width':2,'vector-effect':'non-scaling-stroke'});
+    el('polygon',{points:bucu(b).map(p=>p.join()).join(' '),fill:mates.includes(b)?'#4da3ff':'#fff','fill-opacity':b===sel?.28:mates.includes(b)?.12:0,stroke:b===sel?'#4da3ff':'none','stroke-width':2,'vector-effect':'non-scaling-stroke'});
   }
   if (cutting) for (const b of S.items) if (b.floor===floor&&b.kind==='potong') // bayang bahagian yang dah dibuang
     el('line',{x1:b.x,y1:b.y,x2:b.hor?b.x+b.w:b.x,y2:b.hor?b.y:b.y+b.h,stroke:'#ffe08a','stroke-width':2,'stroke-opacity':.55,'stroke-dasharray':'2 6','vector-effect':'non-scaling-stroke'});
@@ -818,7 +874,7 @@ function hostOf(i, at=k=>k) {
 function doorToWall(b) {
   const w=b.w, tol=Math.max(.4,18/plan.getScreenCTM().a), mx=b.x+w/2, my=b.y+w/2; let best=null;
   for (const g of groups(b.floor)) for (const l of g.loops) l.forEach((p,n)=>{
-    const q=l[(n+1)%l.length], hor=p[1]===q[1], wall=hor?p[1]:p[0], lo=Math.min(hor?p[0]:p[1],hor?q[0]:q[1]), hi=Math.max(hor?p[0]:p[1],hor?q[0]:q[1]);
+    const q=l[(n+1)%l.length]; if (serongLine(p,q)) return; const hor=p[1]===q[1], wall=hor?p[1]:p[0], lo=Math.min(hor?p[0]:p[1],hor?q[0]:q[1]), hi=Math.max(hor?p[0]:p[1],hor?q[0]:q[1]);
     const c=hor?my:mx, along=hor?mx:my, d=Math.abs(c-wall);
     if (hi-lo<w-.01 || along<lo-w/2 || along>hi+w/2 || d>w/2+tol || best&&d>=best.d) return;
     let a=Math.min(Math.max(along-w/2,lo),hi-w); if (a-lo<.1) a=lo; else if (hi-w-a<.1) a=hi-w;
@@ -895,7 +951,7 @@ const fingers=new Map(); let act=null, pinch=null, tapped=null, lastTap=null, op
 // tindihan rumah dan ext ditolak (carve), dan dua bilik sewarna yang dindingnya dah habis jadi satu (fuse). Selain itu garisan sahaja hilang (potong).
 let cutting=false;
 function setCut(on,draw_=true) { cutting=on; document.body.classList.toggle('cutting',on); if (on) { if (pulling) setPull(false,false); sel=null; all=false; sheetTo(''); $('barText').textContent='Conteng garisan yang nak dibuang' } if (draw_) render() }
-const wallSegs=()=>walls(groups(floor),floor).map(({p:[a,b]})=>{ const hor=a[1]===b[1]; return {hor,at:hor?a[1]:a[0],a:hor?a[0]:a[1],b:hor?b[0]:b[1]} });
+const wallSegs=()=>walls(groups(floor),floor).filter(o=>!o.miring).map(({p:[a,b]})=>{ const hor=a[1]===b[1]; return {hor,at:hor?a[1]:a[0],a:hor?a[0]:a[1],b:hor?b[0]:b[1]} });
 function pieceAt(segs,s,v) { // bahagian garisan s di antara dua simpang yang mengapit v
   const nodes=[s.a,s.b,...segs.filter(o=>o.hor!==s.hor&&o.a<=s.at+.012&&o.b>=s.at-.012).map(o=>o.at),
     ...S.items.filter(t=>t.floor===floor&&t.kind==='tangga'&&(s.hor?t.y<=s.at+.03&&t.y+t.h>=s.at-.03:t.x<=s.at+.03&&t.x+t.w>=s.at-.03)).flatMap(t=>s.hor?[t.x,t.x+t.w]:[t.y,t.y+t.h])] // tangga yang kena dinding
@@ -940,7 +996,9 @@ function carve({g,rects}) { // pecahkan kotak supaya bahagian itu betul-betul ti
       const x=Math.max(k.x,r.x), y=Math.max(k.y,r.y), X=Math.min(k.x+k.w,r.x+r.w), Y=Math.min(k.y+k.h,r.y+r.h); if (X-x<.004||Y-y<.004) return [k];
       return [{x:k.x,y:k.y,w:k.w,h:y-k.y},{x:k.x,y:Y,w:k.w,h:k.y+k.h-Y},{x:k.x,y,w:x-k.x,h:Y-y},{x:X,y,w:k.x+k.w-X,h:Y-y}].filter(o=>o.w>.004&&o.h>.004) });
     if (!bits.length) { S.items=S.items.filter(i=>i!==b); continue }
-    bits.sort((p,q)=>q.w*q.h-p.w*p.h); const at=S.items.indexOf(b), more=bits.slice(1).map(o=>({...b,...o})); Object.assign(b,bits[0]); S.items.splice(at+1,0,...more); made.push(b,...more);
+    bits.sort((p,q)=>q.w*q.h-p.w*p.h); const at=S.items.indexOf(b), asal_={...b}, more=bits.slice(1).map(o=>({...b,...o})); Object.assign(b,bits[0]);
+    for (const m of [b,...more]) { for (const k of serongOf(asal_)) { const p=sudutAt(asal_,k), q=sudutAt(m,k); if (Math.abs(p[0]-q[0])>.012||Math.abs(p[1]-q[1])>.012) setSerong(m,k,null) } }
+    S.items.splice(at+1,0,...more); made.push(b,...more);
     if (b.id) for (const m of more) m.id=newId();
   }
   S.items=S.items.filter(i=>!own.includes(i));
@@ -966,38 +1024,55 @@ function fuse(a,b) { // dinding di antara a dan b dah habis: jadikan satu bentuk
   if (region(B.items,A.items).area<.01) S.items=S.items.filter(i=>!B.items.includes(i)); // bilik di dalam bilik: ruangnya memang milik yang besar
   else { if (A.name.trim().toUpperCase()==='BILIK') { const n=freshName('Bilik'); for (const i of A.items) i.name=n } adopt(B.items,A.items[0]) }
   const now=groups(floor); S.items=S.items.filter(i=>i.kind!=='potong'||i.floor!==floor||now.some(g=>g.loops.some(l=>l.some((p,n)=>{ const q=l[(n+1)%l.length], hor=p[1]===q[1], P=i.hor?'x':'y', L=i.hor?'w':'h'; // bayang di tengah bentuk baru tak perlu lagi
-    return hor===i.hor&&Math.abs((hor?p[1]:p[0])-(hor?i.y:i.x))<.025&&Math.min(i[P]+i[L],Math.max(p[hor?0:1],q[hor?0:1]))-Math.max(i[P],Math.min(p[hor?0:1],q[hor?0:1]))>.01 }))));
+    return !serongLine(p,q)&&hor===i.hor&&Math.abs((hor?p[1]:p[0])-(hor?i.y:i.x))<.025&&Math.min(i[P]+i[L],Math.max(p[hor?0:1],q[hor?0:1]))-Math.max(i[P],Math.min(p[hor?0:1],q[hor?0:1]))>.01 }))));
   const g=now.find(g=>g.items.includes(A.items[0])); return `${B.name} jadi sebahagian ${g.name}${g.void?', tak dikira luas':': '+m2(shownArea(g))}.`;
 }
 const shownArea=g=>groups(floor).find(k=>k.items[0]===g.items[0])===undefined?g.area:mainGroup(groups(floor))?.items[0]===g.items[0]?houseArea(floor):g.area;
-// Void: conteng serong merentas satu sudut luar, dan sudut itu dibuang supaya void jadi bentuk L. Pulangkan {g, c: sudut, dx, dy} atau null.
+// Conteng serong merentas dua garisan yang bertemu di satu sudut luar = potong sudut. Selain itu garisan sahaja.
+// Pulangkan {gs: semua kumpulan yang memegang sudut itu, c, k: kunci sudut, dx, dy, mx, my} atau null.
 function cornerAt(path) {
-  if (path.length<2) return null; const gs=groups(floor), cross=(p,q)=>{ const hor=p[1]===q[1], at=hor?p[1]:p[0], lo=Math.min(hor?p[0]:p[1],hor?q[0]:q[1]), hi=Math.max(hor?p[0]:p[1],hor?q[0]:q[1]), out=[];
+  if (path.length<2) return null; const all_=groups(floor), cross=(p,q)=>{ if (serongLine(p,q)) return []; const hor=p[1]===q[1], at=hor?p[1]:p[0], lo=Math.min(hor?p[0]:p[1],hor?q[0]:q[1]), hi=Math.max(hor?p[0]:p[1],hor?q[0]:q[1]), out=[];
     for (let i=1;i<path.length;i++) { const a=path[i-1], b=path[i], [a1,a2,b1,b2]=hor?[a.y,a.x,b.y,b.x]:[a.x,a.y,b.x,b.y]; if ((a1<=at)===(b1<=at)) continue; const v=a2+(b2-a2)*(at-a1)/(b1-a1); if (v>lo&&v<hi) out.push(v) }
     return out.map(v=>({hor,at,lo,hi,v})) };
-  for (const g of gs) if (g.void) for (const l of g.loops) {
+  for (const g of all_) for (const l of g.loops) {
     const hits=l.map((p,n)=>cross(p,l[(n+1)%l.length])), n=hits.findIndex((h,i)=>h.length===1&&hits[(i+1)%l.length].length===1); if (n<0||hits.flat().length!==2) continue;
-    const m=(n+1)%l.length, i=hits[n].length&&hits[m].length?n:-1, a=l[i], c=l[m], b=l[(m+1)%l.length]; if ((c[0]-a[0])*(b[1]-c[1])-(c[1]-a[1])*(b[0]-c[0])<=0) continue; // sudut ke dalam
-    const H=[hits[n][0],hits[m][0]]; if (H.some(h=>pairAt({s:h,q:[h.v-.01,h.v+.01]},gs))) continue; // ada bilik di sebelah: itu dinding biasa
-    const len=h=>Math.min(Math.max(MIN,Math.round(Math.abs(h.v-(h.hor?c[0]:c[1]))*20)/20),h.hi-h.lo-MIN), far=h=>(h.hor?a[1]===c[1]?a[0]:b[0]:a[0]===c[0]?a[1]:b[1]), X=H.find(h=>h.hor), Y=H.find(h=>!h.hor);
-    return {g,c,dx:len(X)*Math.sign(far(X)-c[0]),dy:len(Y)*Math.sign(far(Y)-c[1]),mx:X.hi-X.lo-.01,my:Y.hi-Y.lo-.01};
+    const m=(n+1)%l.length, a=l[n], c=l[m], b=l[(m+1)%l.length], H=[hits[n][0],hits[m][0]]; if (H[0].hor===H[1].hor||(c[0]-a[0])*(b[1]-c[1])-(c[1]-a[1])*(b[0]-c[0])<=0) continue; // sudut ke dalam
+    if (H.some(h=>pairAt({s:h,q:[h.v-.01,h.v+.01]},all_))) continue; // ada bilik di sebelah: itu dinding biasa
+    if (cutPlan(path,true).found.length>2) return null; // kena garisan lain juga
+    const X=H.find(h=>h.hor), Y=H.find(h=>!h.hor), fx=a[1]===c[1]?a[0]:b[0], fy=a[0]===c[0]?a[1]:b[1], k=(fx<c[0]?'n':'k')+(fy<c[1]?'b':'a');
+    const gs=all_.filter(o=>o.items.some(b=>{ const p=sudutAt(b,k); return Math.abs(p[0]-c[0])<.012&&Math.abs(p[1]-c[1])<.012 })); if (!gs.includes(g)) continue; // sudut ini terjadi daripada tindihan
+    const len=(h,z)=>Math.min(Math.max(MIN,Math.round(Math.abs(h.v-z)*20)/20),h.hi-h.lo);
+    return {g,gs,c,k,dx:len(X,c[0]),dy:len(Y,c[1]),mx:X.hi-X.lo,my:Y.hi-Y.lo};
   }
   return null;
 }
-const cornerBox=({c,dx,dy})=>({x:Math.min(c[0],c[0]+dx),y:Math.min(c[1],c[1]+dy),w:Math.abs(dx),h:Math.abs(dy)});
-function cutCorner(k) {
-  change(()=>carve({g:k.g,rects:[cornerBox(k)]})); if (tour) tour.trim=true; const at=JSON.stringify(S), u=UNIT[S.unit][0];
-  toast(`Sudut ${num(Math.abs(k.dx))} x ${num(Math.abs(k.dy))} dibuang dari ${k.g.name}.`,'Undur',undefined,[['Ukuran tepat',()=>{
-    if (JSON.stringify(S)!==at) return toast('Pelan dah berubah. Tekan kotak itu untuk ubah ukurannya.','Okey',()=>{});
-    const t=prompt('Ukuran sudut yang dibuang: lebar x panjang',`${num(Math.abs(k.dx))} x ${num(Math.abs(k.dy))}`); if (t===null) return;
-    const v=t.replace(/,/g,'.').match(/\d*\.?\d+/g)?.map(n=>+n/u)||[]; if (v.length!==2||!(v[0]>.01&&v[1]>.01&&v[0]<k.mx&&v[1]<k.my)) return toast('Ukuran itu tak muat. Contoh: 2.13 x 3.05','Cuba lagi',()=>cutAgain(k));
-    cutAgain({...k,dx:v[0]*Math.sign(k.dx),dy:v[1]*Math.sign(k.dy)}) }]]);
+const arahSudut=({c,k,dx,dy})=>[[c[0]+(k[0]==='n'?-dx:dx),c[1]],[c[0],c[1]+(k[1]==='b'?-dy:dy)]];
+const cornerBox=k=>{ const [p,q]=arahSudut(k); return {x:Math.min(p[0],q[0]),y:Math.min(p[1],q[1]),w:k.dx,h:k.dy} };
+const duaUkuran=t=>{ const u=UNIT[S.unit][0], v=String(t).replace(/,/g,'.').match(/\d*\.?\d+/g)?.map(n=>+n/u)||[]; return v.length===2&&v.every(n=>n>.01&&Number.isFinite(n))?v.map(n=>Math.round(n*1000)/1000):null };
+// Semua kotak di tingkat itu yang memegang sudut yang sama (rumah dan bilik di penjurunya) dipotong sekali.
+function setSerongAll(b,k,v) { const [x,y]=sudutAt(b,k); for (const i of rooms(b.floor)) { const p=sudutAt(i,k); if (Math.abs(p[0]-x)<.012&&Math.abs(p[1]-y)<.012) setSerong(i,k,v) } }
+function cutCorner(k,cara='serong') {
+  const utama=k.gs.find(g=>mainGroup(groups(floor))?.items[0]===g.items[0])||k.g, was=round2(shownArea(utama)), kotak=k.gs.flatMap(g=>g.items).find(b=>{ const p=sudutAt(b,k.k); return Math.abs(p[0]-k.c[0])<.012&&Math.abs(p[1]-k.c[1])<.012 });
+  change(()=>{ if (cara==='L') for (const g of k.gs) carve({g,rects:[cornerBox(k)]}); else setSerongAll(kotak,k.k,[k.dx,k.dy]) });
+  if (tour) tour.trim=true; const at=JSON.stringify(S), same=()=>JSON.stringify(S)===at||(toast('Pelan dah berubah. Tekan kotak itu dan Ubah untuk tukar ukurannya.','Okey',()=>{}),false);
+  const g=groups(floor).find(g=>g.items.includes(utama.items[0])), now=g&&!g.void?shownArea(g):null;
+  const ulang=(cara,o={})=>{ $('undo').click(); const z=cari({...k,...o}); if (z) cutCorner(z,cara) };
+  toast(`Sudut ${num(k.dx)} x ${num(k.dy)} dipotong ${cara==='L'?'L':'serong'}.${now===null?'':` ${g.name}: ${was.toFixed(2)} → ${m2(now)}.`}`,'Undur',undefined,[
+    ['Ukuran tepat',async()=>{ if (!same()) return; const t=await askText('Ukuran sudut','Lebar x panjang, contohnya 2.50 x 5.49',`${num(k.dx)} x ${num(k.dy)}`,v=>{ const d=duaUkuran(v); return !d?'Tulis dua nombor, contohnya 2.50 x 5.49':d[0]>k.mx+.001||d[1]>k.my+.001?`Paling besar ${num(k.mx)} x ${num(k.my)}`:'' }); if (t&&same()) { const [dx,dy]=duaUkuran(t); ulang(cara,{dx,dy}) } }],
+    [cara==='L'?'Jadi serong':'Jadi L',()=>{ if (same()) ulang(cara==='L'?'serong':'L') }],
+    ['Garisan sahaja',()=>{ if (!same()) return; $('undo').click(); cutWalls(k.path,true,true) }]]);
 }
-function cutAgain(k) { // ulang dari sebelum potongan tadi, dengan ukuran baru
-  $('undo').click(); const g=groups(floor).find(g=>g.void&&g.name===k.g.name&&g.loops.some(l=>l.some(p=>Math.abs(p[0]-k.c[0])<.012&&Math.abs(p[1]-k.c[1])<.012))); if (g) cutCorner({...k,g});
+// Kumpulan ialah objek baru setiap kali dikira, jadi cari semula selepas Undur.
+function cari(k) { const gs=groups(floor).filter(o=>o.items.some(b=>{ const p=sudutAt(b,k.k); return Math.abs(p[0]-k.c[0])<.012&&Math.abs(p[1]-k.c[1])<.012 })); return gs.length?{...k,gs,g:gs.find(g=>mergeKey(g.items[0])===k.kunci)||gs[0]}:null }
+function serongDekat(path,touch) { // tekan atau conteng dinding serong yang dah ada
+  const far=(touch?18:9)/view.k; for (const b of [...rooms(floor)].reverse()) for (const k of serongOf(b)) { const [,p,q]=segitiga(b)[serongOf(b).indexOf(k)];
+    if (path.length===1) { const L=Math.hypot(q[0]-p[0],q[1]-p[1]), z=path[0], t=Math.max(0,Math.min(1,((z.x-p[0])*(q[0]-p[0])+(z.y-p[1])*(q[1]-p[1]))/L/L)); if (Math.hypot(z.x-p[0]-(q[0]-p[0])*t,z.y-p[1]-(q[1]-p[1])*t)<far) return {b,k} }
+    else for (let i=1;i<path.length;i++) { const a=path[i-1], c=path[i], s=(o,u,v)=>(u[0]-o[0])*(v[1]-o[1])-(u[1]-o[1])*(v[0]-o[0]), A=[a.x,a.y], C=[c.x,c.y]; if (s(A,C,p)*s(A,C,q)<0&&s(p,q,A)*s(p,q,C)<0) return {b,k} } }
+  return null;
 }
-function cutWalls(path,touch) {
-  const corner=cornerAt(path); if (corner) return cutCorner(corner);
+function cutWalls(path,touch,garisan=false) {
+  const corner=!garisan&&cornerAt(path); if (corner) return cutCorner({...corner,path,kunci:mergeKey(corner.g.items[0])});
+  const sr=!garisan&&serongDekat(path,touch); if (sr&&!cutPlan(path,touch).found.length) { change(()=>setSerongAll(sr.b,sr.k,null)); if (tour) tour.trim=true; return toast(`Sudut ${SUDUT[sr.k]} ${sr.b.name} jadi petak semula.`) }
   const {old:o,found}=cutPlan(path,touch);
   if (o) { const P=o.hor?'x':'y', L=o.hor?'w':'h', Q=o.hor?'y':'x'; change(()=>S.items=S.items.filter(i=>!(i.kind==='potong'&&i.floor===floor&&i.hor===o.hor&&Math.abs(i[Q]-o[Q])<.025&&Math.min(i[P]+i[L],o[P]+o[L])-Math.max(i[P],o[P])>.01))); toast('Garisan dipulihkan.'); return }
   if (!found.length) { draw(); toast('Tiada garisan dinding yang kena.','Okey',()=>{}); return }
@@ -1016,7 +1091,7 @@ function cutWalls(path,touch) {
 // Semasa jari masih di skrin: garisan yang akan hilang jadi jingga, dan bahagian yang akan dibuang diwarnakan.
 function cutPreview() {
   plan.querySelectorAll('.pv').forEach(e=>e.remove());
-  const k=cornerAt(act.path); if (k) { const b=cornerBox(k); el('rect',{class:'pv',x:b.x,y:b.y,width:b.w,height:b.h,fill:'#ff9f1c','fill-opacity':.35,stroke:'#ff9f1c','stroke-width':4,'vector-effect':'non-scaling-stroke'}); return }
+  const k=cornerAt(act.path); if (k) { el('polygon',{class:'pv',points:[k.c,...arahSudut(k)].map(p=>p.join()).join(' '),fill:'#ff9f1c','fill-opacity':.35,stroke:'#ff9f1c','stroke-width':4,'vector-effect':'non-scaling-stroke'}); return }
   const {found}=cutPlan(act.path,act.touch,act.segs??=wallSegs()), done=new Set();
   for (const p of found) { const {s,q:[a,b]}=p, t=overlapAt(p);
     if (t) for (const r of t.rects) { const k=[r.x,r.y,r.w,r.h].join(); if (!done.has(k)) { done.add(k); el('rect',{class:'pv',x:r.x,y:r.y,width:r.w,height:r.h,fill:'#ff9f1c','fill-opacity':.35}) } }
@@ -1034,7 +1109,7 @@ function setPull(on,draw_=true) {
 }
 // Garis luar semua lantai. n: arah ke luar, sebab garisan sentiasa ikut arah jam. v: tepi void, boleh ditarik ke luar atau ke dalam.
 const outWalls=()=>{
-  const segs=(loops,v)=>loops.flatMap(l=>l.map((p,i)=>{ const q=l[(i+1)%l.length], hor=p[1]===q[1];
+  const segs=(loops,v)=>loops.flatMap(l=>l.flatMap((p,i)=>{ const q=l[(i+1)%l.length], hor=p[1]===q[1]; if (serongLine(p,q)) return [];
     return {v,hor,at:hor?p[1]:p[0],a:Math.min(hor?p[0]:p[1],hor?q[0]:q[1]),b:Math.max(hor?p[0]:p[1],hor?q[0]:q[1]),n:hor?-Math.sign(q[0]-p[0]):Math.sign(q[1]-p[1])} })).filter(s=>s.b-s.a>=MIN);
   const F=segs(region(rooms(floor).filter(b=>!b.void)).loops,false);
   // Dinding bilik yang menghadap void sudah boleh ditarik dari F, jadi bahagian itu ditolak. Tepi void yang rapat pada dinding luar rumah kekal, dan didahulukan.
@@ -1164,7 +1239,7 @@ function flipDoor(b) {
   const seq=hor?[0,5,7,2]:[1,6,4,3]; b.rot=seq[(seq.indexOf((b.rot||0)%8)+1)%4];
   if (hor) b.y=SIDE[b.rot]==='bawah'?at-w:at; else b.x=SIDE[b.rot]==='kanan'?at-w:at;
 }
-const rotateSel=()=>sel&&change(()=>{ if (sel.kind==='pintu') flipDoor(sel); else [sel.w,sel.h]=[sel.h,sel.w] });
+const rotateSel=()=>sel&&change(()=>{ if (sel.kind==='pintu') flipDoor(sel); else { [sel.w,sel.h]=[sel.h,sel.w]; if (sel.serong) { const o=sel.serong, n={}, t=v=>[v[1],v[0]]; if (o.ka) n.ka=t(o.ka); if (o.nb) n.nb=t(o.nb); if (o.na) n.kb=t(o.na); if (o.kb) n.na=t(o.kb); sel.serong=n } } });
 const copySel=()=>sel&&change(()=>copyItem(sel),sel.kind==='bilik');
 function props() {
   const P=$('props'); P.replaceChildren();
@@ -1195,7 +1270,8 @@ function props() {
   size(`Lebar (${un})`,num(b.w),n=>resize(b,sizeSide(b,'w'),n/u));
   if (b.kind!=='pintu') size(`Panjang (${un})`,num(b.h),n=>resize(b,sizeSide(b,'h'),n/u));
   if (b.kind==='bilik') {
-    size('Luas (m²)',round2(b.w*b.h).toFixed(2),n=>resize(b,sizeSide(b,'h'),n/b.w));
+    size('Luas (m²)',round2(luasKotak(b)).toFixed(2),n=>resize(b,sizeSide(b,'h'),(n+b.w*b.h-luasKotak(b))/b.w));
+    for (const k of serongOf(b)) field('Serong '+SUDUT[k],b.serong[k].map(num).join(' x '),v=>{ if (!v.trim()) return change(()=>setSerongAll(b,k,null)); const d=duaUkuran(v); if (d) change(()=>setSerongAll(b,k,d)); else { toast('Tulis lebar x panjang, contohnya 2.50 x 5.49. Kosongkan untuk jadi petak semula.','Okey',()=>{}); render() } });
     add('small',{textContent:'Tukar luas: lebar kekal, panjang dikira sendiri.'});
   }
   let row=add('div',{className:'row'});
@@ -1241,6 +1317,7 @@ function areas() {
 const goFloor=f=>{ all=false; floor=f; sel=null; render(true) };
 function render(fit=false) {
   if (sel&&!S.items.includes(sel)) sel=null; // pelan baru ditukar (contohnya Undur): kotak yang dipilih tadi dah tiada
+  for (const b of S.items) if (b.serong&&b.kind==='bilik'&&region(piece(b)).area<.05) delete b.serong; // kotak dikecilkan sampai habis ditelan serong: balik ke petak
   tidy();
   S.items=S.items.filter(i=>i.kind!=='potong'||hostOf(i)); // dinding dah tiada: buang potongannya
   if (all && cutting) setCut(false,false); if (all && pulling) setPull(false,false);
@@ -1255,7 +1332,7 @@ function render(fit=false) {
   $('copyFloor').hidden=!canCopyFloor(); if (canCopyFloor()) $('copyFloor').textContent=copyFloorText();
   $('house').value=S.house; $('unit').querySelectorAll('button').forEach(b=>{ const on=b.dataset.u===S.unit; b.className=on?'on':''; b.setAttribute('aria-pressed',on) }); $('undo').disabled=!undo.length;
   { const fs=all?[...Array(S.floors).keys()]:[floor], t=f=>m2(fs.reduce((a,n)=>a+round2(f(n)),0)); $('sumA').textContent=t(houseArea); $('sumE').textContent=t(extArea) }
-  if (sel) { $('selName').textContent=sel.name; $('selSize').textContent=sel.kind==='pintu'?`Lebar ${num(sel.w)}`:`${num(sel.w)} x ${num(sel.h)}${sel.kind==='bilik'?`, ${m2(sel.w*sel.h)}${leftOf(sel)}`:''}` }
+  if (sel) { $('selName').textContent=sel.name; $('selSize').textContent=sel.kind==='pintu'?`Lebar ${num(sel.w)}`:`${num(sel.w)} x ${num(sel.h)}${sel.kind==='bilik'?`, ${m2(luasKotak(sel))}${leftOf(sel)}`:''}` }
   draw(fit); props(); areas(); batchUI();
   if (tour) return; // latihan: jangan simpan ke pelan sebenar
   try { localStorage.pelan=JSON.stringify(S); $('warn').hidden=true } catch { $('warn').hidden=false }
@@ -1417,6 +1494,7 @@ function mirror() {
   const rs=S.items.filter(i=>i.kind==='bilik'), C=Math.min(...rs.map(i=>i.x))+Math.max(...rs.map(i=>i.x+i.w));
   for (const i of S.items) {
     i.x=+(C-i.x-(i.kind==='potong'&&!i.hor?0:i.w)).toFixed(6); // potongan menegak ialah satu garisan, bukan kotak
+    if (i.serong) { const o=i.serong, n={}; for (const [a,b] of [['ka','na'],['na','ka'],['kb','nb'],['nb','kb']]) if (o[a]) n[b]=o[a]; i.serong=n }
     if (i.kind==='pintu') i.rot=((i.rot||0)%8)^5; // tukar sisi engsel, arah buka kekal ke dalam atau ke luar
   }
   if (S.flip) delete S.flip; else S.flip=true;
@@ -1550,7 +1628,7 @@ function thumb(d) {
   const b=d.items.filter(i=>i.kind==='bilik'&&!i.floor), N='http://www.w3.org/2000/svg', v=document.createElementNS(N,'svg'); v.setAttribute('aria-hidden','true'); if (!b.length) return v;
   const x=Math.min(...b.map(i=>i.x)), y=Math.min(...b.map(i=>i.y)), w=Math.max(...b.map(i=>i.x+i.w))-x, h=Math.max(...b.map(i=>i.y+i.h))-y, m=Math.max(w/42,h/58)*5;
   v.setAttribute('viewBox',`${x-m} ${y-m} ${w+2*m} ${h+2*m}`); v.setAttribute('stroke-width',m*.3);
-  for (const i of b) { const r=document.createElementNS(N,'rect'); for (const [k,n] of [['x',i.x],['y',i.y],['width',i.w],['height',i.h]]) r.setAttribute(k,n); if (i.type==='ext') r.setAttribute('stroke','#ff6b5e'); v.append(r) }
+  for (const i of b) { const r=document.createElementNS(N,'polygon'); r.setAttribute('points',bucu(i).map(p=>p.join()).join(' ')); if (i.type==='ext') r.setAttribute('stroke','#ff6b5e'); v.append(r) }
   return v;
 }
 function tplUI(T) {
