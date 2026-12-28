@@ -415,7 +415,16 @@ const lapis=bs=>Math.max(...bs.map(b=>b.lapis||0)), besar=bs=>bs.reduce((t,b)=>t
 const kena=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>.004&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>.004;
 function susun(f) { // kumpulan dari paling atas ke paling bawah
   const m=new Map(); for (const b of rooms(f)) { const k=mergeKey(b); m.set(k,[...(m.get(k)||[]),b]) }
-  return [...m.values()].map((bs,n)=>({bs,n,l:lapis(bs),a:besar(bs)})).sort((p,q)=>q.l-p.l||(Math.abs(p.a-q.a)>.001?p.a-q.a:q.n-p.n));
+  return asingDulu([...m.values()].map((bs,n)=>({bs,n,l:lapis(bs),a:besar(bs)})).sort((p,q)=>q.l-p.l||(Math.abs(p.a-q.a)>.001?p.a-q.a:q.n-p.n)));
+}
+// Kotak yang dipilih "Asingkan" memegang luas penuhnya sendiri: kotak rumah yang bertindih separuh dengannya duduk di bawahnya, walaupun lebih kecil. Ke atas/Ke bawah yang ditekan pengguna tetap diikut.
+function asingDulu(L) {
+  if (!S.tindih) return L; const asing=o=>solid(o.bs[0])&&areaMode(o.bs[0])==='own', rumah=o=>solid(o.bs[0])&&areaMode(o.bs[0])!=='own', temu=(p,q)=>p.bs.some(a=>q.bs.some(b=>kena(a,b)));
+  for (const o of L.filter(asing)) for (const t of L.slice(0,L.indexOf(o)).filter(t=>rumah(t)&&!t.l&&!o.l&&temu(t,o)&&!muat(t.bs,o.bs)).reverse()) {
+    const i=L.indexOf(t), j=L.indexOf(o), tengah=L.slice(i+1,j);
+    if (!tengah.some(k=>temu(k,t)&&!muat(k.bs,o.bs))) { L.splice(i,1); L.splice(L.indexOf(o)+1,0,t) } else if (!tengah.some(k=>temu(k,o))) { L.splice(j,1); L.splice(i,0,o) }
+  }
+  return L;
 }
 // Bilik yang duduk di dalam rumah, ext, ruang terbuka atau bilik lain ialah isi, bukan tindihan: bekasnya tak dipotong dan luasnya masuk bekas itu.
 // Rumah asal (dan bilik yang bersambung dengannya) yang sudah ada sebelum ext dilukis di atasnya kekal rumah. b.milik ('ext' = ikut bekas, 'asal' = ikut rumah) ialah pilihan pengguna.
@@ -447,20 +456,23 @@ function layered(f) {
   for (const b of rooms(f)) TEPI.delete(b);
   const L=susun(f), P=L.map((o,i)=>bekas(L,i,f)); L.forEach((o,i)=>{ const T=[]; for (let q=P[i];q;q=P[L.indexOf(q)]) T.push(...q.bs.flatMap(segitigaSendiri)); if (T.length) for (const b of o.bs) { const t=T.filter(t=>Math.min(...t.map(p=>p[0]))<b.x+b.w-.001&&Math.max(...t.map(p=>p[0]))>b.x+.001&&Math.min(...t.map(p=>p[1]))<b.y+b.h-.001&&Math.max(...t.map(p=>p[1]))>b.y+.001); if (t.length) TEPI.set(b,t) } });
   const dalam=(o,p)=>{ for (let q=P[L.indexOf(o)];q;q=P[L.indexOf(q)]) if (q===p) return true; return false };
+  const akarnya=L.map(o=>{ while (P[L.indexOf(o)]) o=P[L.indexOf(o)]; return o }), rumah=akarnya.map(o=>solid(o.bs[0])&&areaMode(o.bs[0])!=='own');
   const net=L.map(({bs},i)=>region(bs,L.slice(0,i).flatMap(o=>o.bs).filter(o=>bs.some(b=>kena(o,b)))));
   return L.map((me,i)=>{
     const {bs,n}=me, hit=L.slice(0,i).filter(o=>o.bs.some(x=>bs.some(b=>kena(x,b)))), isi=L.filter(o=>dalam(o,me)), cut=hit.filter(o=>!isi.includes(o)), top=cut.flatMap(o=>o.bs), full=region(bs,top), dry=top.filter(o=>!o.void), g=bs[0];
-    let akar=me; while (P[L.indexOf(akar)]) akar=P[L.indexOf(akar)];
-    return {n,pos:i,name:g.name,type:g.type,open:g.open,void:!!g.void,items:bs,loops:full.loops,dim:dry.length<top.length?region(bs,dry).loops:full.loops,net:net[i].area,area:net[i].area+isi.reduce((t,o)=>t+net[L.indexOf(o)].area,0),raw:region(bs).area,inside:false,best:net[i].best||full.best,cut,isi,bekas:P[i],milik:akar.bs[0].type,rumah:solid(akar.bs[0])&&areaMode(akar.bs[0])!=='own'};
+    const akar=akarnya[i], area=net[i].area+isi.reduce((t,o)=>t+net[L.indexOf(o)].area,0), badan=rumah[i]?cut.filter(o=>rumah[L.indexOf(o)]):[]; // badan: bahagian rumah lain yang bertindih. Satu badan, jadi tiada yang ditolak
+    return {n,pos:i,name:g.name,type:g.type,open:g.open,void:!!g.void,items:bs,loops:full.loops,dim:dry.length<top.length?region(bs,dry).loops:full.loops,net:net[i].area,area,penuh:badan.length?region(bs,hit.filter(o=>!rumah[L.indexOf(o)]).flatMap(o=>o.bs)).area:area,raw:region(bs).area,inside:false,best:net[i].best||full.best,cut,isi,bekas:P[i],milik:akar.bs[0].type,rumah:rumah[i],badan};
   }).sort((p,q)=>p.n-q.n);
 }
 const above=b=>{ const L=susun(b.floor), i=L.findIndex(o=>o.bs.includes(b)), hit=o=>o.bs.some(x=>L[i].bs.some(y=>kena(x,y))); return {up:L.slice(0,i).filter(hit),down:L.slice(i+1).filter(hit),me:L[i].bs} };
-const leftOf=b=>{ if (!S.tindih) return ''; const g=groups(b.floor).find(g=>g.items.includes(b)); return g&&g.items.length===1&&g.raw-g.area>.004?` (tinggal ${m2(g.area)})`:'' };
+const leftOf=b=>{ if (!S.tindih) return ''; const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), a=g&&luasTulis(g,gs); return g&&g.items.length===1&&g.raw-a>.004?` (tinggal ${m2(a)})`:'' };
 const bekasSini=b=>{ const L=susun(b.floor); return bekasLuar(L,L.findIndex(o=>o.bs.includes(b))) };
 function setLapis(b,up) {
   const o=above(b), list=up?o.up:o.down; if (!list.length) return; const l=up?Math.max(...list.map(k=>k.l))+1:Math.min(...list.map(k=>k.l))-1;
   change(()=>{ for (const i of o.me) if (l) i.lapis=l; else delete i.lapis }); toast(up?`${b.name} kini di atas.`:`${b.name} kini di bawah.`);
 }
+// Luas satu kotak seperti yang ditulis: saiz penuhnya, kecuali bangunan berasingan yang bertindih sesama sendiri (supaya jumlah label = jumlah bawah).
+const luasTulis=(g,gs)=>g.penuh===undefined||jauh(gs).some(k=>k.items[0]===g.items[0])?g.area:g.penuh;
 // Beza antara kiraan lama dan baru untuk pelan di skrin; null kalau sama.
 function beza() {
   const keep=S.tindih, see=()=>{ const o=[]; for (let f=0;f<S.floors;f++) o.push([houseArea(f),extArea(f),shapes(f)]); return o }, had='tindih' in S;
@@ -637,7 +649,7 @@ function shapes(f) {
     if (g.void) { for (const [a,b] of crosses(g)) line('ASAL',...a,...b); continue }
     if (g.items.every(b=>b.hide)) continue; // Nama dikosongkan: tiada tulisan langsung
     if (!g.best) continue;
-    const r=g.best, living=g===main, area=living||asing.includes(g)||g.type==='ext'||g.open||areaMode(g.items[0])!=='in'?[`(${m2(living?luasUtama(f,gs):g.area)})`]:[];
+    const r=g.best, living=g===main, area=living||asing.includes(g)||g.type==='ext'||g.open||areaMode(g.items[0])!=='in'?[`(${m2(living?luasUtama(f,gs):asing.includes(g)?g.area:g.penuh??g.area)})`]:[];
     const fit=(W,H)=>{ // pecahkan nama kepada baris dan cari saiz terbesar untuk ruang W x H
       const lines=[''], full=Math.min(.2, W*.92/(g.name.length*CW));
       for (const w of g.name.toUpperCase().split(/\s+/)) {
@@ -1081,7 +1093,7 @@ function fuse(a,b) { // dinding di antara a dan b dah habis: jadikan satu bentuk
     return !serongLine(p,q)&&hor===i.hor&&Math.abs((hor?p[1]:p[0])-(hor?i.y:i.x))<.025&&Math.min(i[P]+i[L],Math.max(p[hor?0:1],q[hor?0:1]))-Math.max(i[P],Math.min(p[hor?0:1],q[hor?0:1]))>.01 }))));
   const g=now.find(g=>g.items.includes(A.items[0])); return `${B.name} jadi sebahagian ${g.name}${g.void?', tak dikira luas':': '+m2(shownArea(g))}.`;
 }
-const shownArea=g=>groups(floor).find(k=>k.items[0]===g.items[0])===undefined?g.area:mainGroup(groups(floor))?.items[0]===g.items[0]?luasUtama(floor):g.area;
+const shownArea=g=>groups(floor).find(k=>k.items[0]===g.items[0])===undefined?g.area:mainGroup(groups(floor))?.items[0]===g.items[0]?luasUtama(floor):luasTulis(g,groups(floor));
 // Conteng serong merentas dua garisan yang bertemu di satu sudut luar = potong sudut. Selain itu garisan sahaja.
 // Pulangkan {gs: semua kumpulan yang memegang sudut itu, c, k: kunci sudut, dx, dy, mx, my} atau null.
 function cornerAt(path) {
@@ -1337,7 +1349,9 @@ function props() {
     const chk=(k,t)=>{ const l=add('label',{className:'c'}); add('input',{type:'checkbox',checked:b[k],onchange:()=>dashed(b)},l); l.append(t) };
     chk('open','Ruang terbuka (garisan putus)');
   }
-  if (b.kind==='bilik'&&S.tindih) { const o=above(b), left=leftOf(b), G=groups(b.floor).find(g=>g.items.includes(b)); o.up=o.up.filter(k=>G.cut.some(c=>c.bs[0]===k.bs[0])); o.down=o.down.filter(k=>groups(b.floor).find(g=>g.items[0]===k.bs[0])?.cut.some(c=>c.bs[0]===o.me[0])); if (G.bekas) add('small',{textContent:`Di dalam ${G.bekas.bs[0].name}, luasnya dah termasuk di situ.`}); if (o.up.length||o.down.length) {
+  if (b.kind==='bilik'&&S.tindih) { const o=above(b), left=leftOf(b), G=groups(b.floor).find(g=>g.items.includes(b)); const badan=groups(b.floor).filter(g=>G.badan?.some(k=>k.bs[0]===g.items[0])||g.badan?.some(k=>k.bs[0]===G.items[0])), sebadan=k=>badan.some(g=>g.items[0]===k.bs[0]);
+    if (badan.length) { const gs=groups(b.floor), M=mainGroup(gs); add('small',{textContent:`Bertindih dengan ${badan.map(g=>g.name).join(', ')}: dikira satu badan, tiada yang ditolak.${M&&!jauh(gs).includes(G)?` Jumlah ${M.name} ${m2(luasUtama(b.floor))}.`:''} Pilih Asingkan kalau nak ditolak.`}) }
+    o.up=o.up.filter(k=>!sebadan(k)&&G.cut.some(c=>c.bs[0]===k.bs[0])); o.down=o.down.filter(k=>!sebadan(k)&&groups(b.floor).find(g=>g.items[0]===k.bs[0])?.cut.some(c=>c.bs[0]===o.me[0])); if (G.bekas) add('small',{textContent:`Di dalam ${G.bekas.bs[0].name}, luasnya dah termasuk di situ.`}); if (o.up.length||o.down.length) {
     add('small',{textContent:(o.up.length?`Dipotong oleh ${[...new Set(o.up.map(k=>k.bs[0].name))].join(', ')}. `:'')+(o.down.length?`Memotong ${[...new Set(o.down.map(k=>k.bs[0].name))].join(', ')}. `:'')+(left?`Luas${left.replace(/[()]/g,'')}.`:'')});
     row=add('div',{className:'row'}); if (o.up.length) add('button',{textContent:'Ke atas',onclick:()=>setLapis(b,true)},row); if (o.down.length) add('button',{textContent:'Ke bawah',onclick:()=>setLapis(b,false)},row) } }
   row=add('div',{className:'row'});
@@ -1365,7 +1379,7 @@ function areas() {
   let ext=0; // jumlah baris yang dibundarkan, supaya sama dengan yang dicampur di kalkulator
   for (let f=0;f<S.floors;f++) { if (!rooms(f).length) continue; const t=floorName(f).toLowerCase();
     const ha=houseArea(f), md=g=>solid(g)?areaMode(g.items[0]):'', mg=mainGroup(groups(f)); if (ha>.005) row('Rumah asal, '+t,jumlahAsal(f)); jauh(groups(f)).filter(g=>md(g)!=='show').forEach(g=>row(`${g.name}, ${t} (berasingan, dah termasuk)`,g.area));
-    groups(f).filter(g=>g.area>.004&&!g.void).filter(g=>g.open||g.type==='ext'||md(g)==='own'||md(g)==='show'&&g.name!==mg?.name).forEach(g=>row(`${g.name}, ${t}${md(g)==='show'?' (dah termasuk)':''}${g.inside?' (dalam rumah, tak masuk jumlah)':''}`,g.area,g.type==='ext'?'ext':'')); ext+=jumlahExt(f) }
+    groups(f).filter(g=>g.area>.004&&!g.void).filter(g=>g.open||g.type==='ext'||md(g)==='own'||md(g)==='show'&&g.name!==mg?.name).forEach(g=>row(`${g.name}, ${t}${md(g)==='show'?' (dah termasuk)':''}${g.inside?' (dalam rumah, tak masuk jumlah)':''}`,luasTulis(g,groups(f)),g.type==='ext'?'ext':'')); ext+=jumlahExt(f) }
   row('Jumlah ext',ext,'ext sum');
 }
 const goFloor=f=>{ all=false; floor=f; sel=null; render(true) };
