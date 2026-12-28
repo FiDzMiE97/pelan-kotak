@@ -24,6 +24,7 @@
 - Saiz diisi sebagai lebar x panjang, atau luas + lebar.
 - Ukuran ext dari gambar ialah anggaran. Lukisan tidak menulis nota; bawah pelan hanya ada nama tingkat.
 - Label Kediaman menunjukkan luas seluruh tingkat (asal, tak termasuk ruang terbuka).
+- Meter dan meter persegi sahaja (28 Dis 2026): pilihan mm dan kaki dibuang; pelan lama dibuka dalam meter. Dim menunjukkan beza sekecil 1 cm, dan dinding condong ditulis panjangnya. Bilik di sudut condong dipotong ikut garis condong bekasnya (`TEPI`).
 - Ukuran dalaman ialah meter. `shapes()` menghasilkan bentuk untuk skrin dan DXF sekali gus.
 - Rupa (26 Dis 2026): template yang dipakai sentiasa nampak di atas; tekan untuk tukar, kongsi atau buang (✕). Menu keluar terus di bawah ☰.
 - Fon: alat melukis dan Masuk senarai di bar bawah. PC dan laptop: alat di jalur kiri, senarai di panel kanan.

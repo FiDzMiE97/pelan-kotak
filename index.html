@@ -157,7 +157,6 @@ aside{left:auto;top:0;width:330px;max-height:none!important;border-radius:16px 0
     <button data-go="simpan"><span>Simpan ke fail<small>AutoCAD, kerja, senarai</small></span></button>
     <button id="qFlip2" class="phone"><span>Flip rumah<small>Tukar kiri dan kanan</small></span></button>
     <button class="phone" data-open="photos"><span>Gambar rujukan<small>Tengok gambar sambil melukis</small></span></button>
-    <div class="unit">Unit<span id="unit"><button data-u="m">meter</button><button data-u="mm">mm</button><button data-u="ft">kaki</button></span></div>
     <button data-go="tutorial"><span>Tutorial<small>Belajar sambil buat</small></span></button><button id="instBtn" hidden><span>Pasang sebagai app<small>Ikon di skrin utama, boleh guna tanpa internet</small></span></button></div>
   <div class="pg buka"><button class="back" data-go="">‹&nbsp; Buka</button><button id="open"><span>Buka fail<small>Fail kerja atau senarai rumah</small></span></button><button id="old"><span>Pelan lama<small>Salinan yang app simpan sendiri</small></span></button><button id="sample"><span>Contoh 3363<small>Pelan siap untuk dicuba</small></span></button></div>
   <div class="pg simpan"><button class="back" data-go="">‹&nbsp; Simpan ke fail</button><button id="dxf"><span>AutoCAD, pelan ini sahaja<small>Garisan biasa tanpa block. Untuk block, guna Senarai.</small></span></button><button id="save"><span>Fail kerja<small>Untuk sambung lukis kemudian</small></span></button><button id="lstSave"><span>Senarai rumah<small>Untuk sambung di komputer lain</small></span></button></div>
@@ -229,6 +228,7 @@ try { raw = localStorage.pelan; S = JSON.parse(raw) } catch {}
 if (raw && !valid(S)) try { localStorage.pelanRosak = raw } catch {} // jangan buang data yang gagal dibaca
 // Fail lama tiada bilangan tingkat: kira daripada kotak yang ada.
 const norm = d => {
+  d.unit='m'; // meter sahaja. Pelan lama dalam mm atau kaki: ukuran sebenar memang disimpan dalam meter
   const n=Math.max(0,...d.items.map(b=>b.floor))+1; d.items.forEach(b=>{ if (b.kind==='pintu'&&b.rot===1&&[[0,2.3,2.6],[1,2.4,-.55],[1,2.3,2.82],[1,2.35,7.37]].some(o=>o[0]===b.floor&&o[1]===b.x&&o[2]===b.y)) b.rot=5 }); // pintu contoh versi lama
   d.floors=Number.isInteger(d.floors)?Math.min(MAXF,Math.max(n,d.floors)):n; return d };
 S = valid(S) ? norm(S) : sample();
@@ -236,6 +236,8 @@ S = valid(S) ? norm(S) : sample();
 const push = () => { undo.push(JSON.stringify(S)); if (undo.length>100) undo.shift() };
 const change = (fn, fit) => { baru(); push(); fn(); render(fit) };
 const num = v => (v*UNIT[S.unit][0]).toFixed(UNIT[S.unit][1]);
+// Nombor yang ditaip, dalam meter. null = tak faham atau terlalu besar (mungkin mm).
+const angka = (t,max=500) => { const v=String(t).trim().replace(/\s+/g,'').replace(/(m|m2|m²)$/i,'').replace(',','.'); if (!/^(\d+\.?\d*|\.\d+)$/.test(v)) return null; const n=+v; return n>0&&n<=max?n:null };
 const round2 = v => Math.round((v+1e-7)*100)/100; // .005 sentiasa naik, tanpa ralat titik apung
 // Bundarkan ukuran yang disimpan (1 cm dalam meter, 1 mm dalam unit lain), supaya luas dikira daripada nombor yang ditunjukkan.
 // Saiz kotak kekal seperti yang tertulis; tepi yang bercantum dialihkan bersama, jadi bilik kekal bercantum.
@@ -270,7 +272,9 @@ const rooms = f => S.items.filter(b => b.floor===f && b.kind==='bilik');
 const SUDUT={ka:'kiri atas',na:'kanan atas',nb:'kanan bawah',kb:'kiri bawah'};
 const serongOf=b=>b.serong&&typeof b.serong==='object'?Object.keys(SUDUT).filter(k=>Array.isArray(b.serong[k])&&b.serong[k].length===2&&b.serong[k].every(v=>Number.isFinite(v)&&v>.004)):[];
 const sudutAt=(b,k)=>[k[0]==='n'?b.x+b.w:b.x,k[1]==='b'?b.y+b.h:b.y];
-const segitiga=b=>serongOf(b).map(k=>{ const [x,y]=sudutAt(b,k), [dx,dy]=b.serong[k]; return [[x,y],[x+(k[0]==='n'?-dx:dx),y],[x,y+(k[1]==='b'?-dy:dy)]] });
+const TEPI=new WeakMap(), tepi=b=>S.tindih&&TEPI.get(b)||[]; // sudut condong bekas (rumah atau ext) yang turut memotong bilik di dalamnya
+const segitiga=b=>[...segitigaSendiri(b),...tepi(b)], condong=b=>!!b.serong&&serongOf(b).length>0||tepi(b).length>0;
+const segitigaSendiri=b=>serongOf(b).map(k=>{ const [x,y]=sudutAt(b,k), [dx,dy]=b.serong[k]; return [[x,y],[x+(k[0]==='n'?-dx:dx),y],[x,y+(k[1]==='b'?-dy:dy)]] });
 const dalamTiga=([a,b,c],x,y)=>{ const s=(p,q)=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]), u=s(a,b), v=s(b,c), w=s(c,a); return u>0&&v>0&&w>0||u<0&&v<0&&w<0 };
 function setSerong(b,k,v) { const n={...b.serong}; if (v) n[k]=v; else delete n[k]; if (Object.keys(n).length) b.serong=n; else delete b.serong }
 // Sama seperti region(), tetapi untuk garisan ke mana-mana arah: pecahkan semua tepi di persilangan, simpan yang memisahkan dalam dan luar.
@@ -307,10 +311,10 @@ function kiraSerong(boxes,minus,anjak) {
   cell.forEach((col,i)=>col.forEach((c,j)=>{ if (!c) return; let jm=ys.length-1; for (let k=i;k<xs.length-1&&cell[k][j];k++) { let m=j; while (m<jm&&cell[k][m]) m++; jm=m; const w=xs[k+1]-xs[i], h=ys[jm]-ys[j]; if (!best||w*h>best.w*best.h) best={x:xs[i],y:ys[j],w,h} } }));
   return {area:Math.max(0,area),loops,best,ok};
 }
-const bucu=b=>serongOf(b).length?regionSerong([b],[]).loops[0]||[]:[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];
-const luasKotak=b=>serongOf(b).length?regionSerong([b],[]).area:b.w*b.h;
+const bucu=b=>condong(b)?regionSerong([b],[]).loops[0]||[]:[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];
+const luasKotak=b=>condong(b)?regionSerong([b],[]).area:b.w*b.h;
 function region(boxes, minus=[]) {
-  if (boxes.some(b=>b.serong&&serongOf(b).length)||minus.some(b=>b.serong&&serongOf(b).length)) return regionSerong(boxes,minus);
+  if (boxes.some(condong)||minus.some(condong)) return regionSerong(boxes,minus);
   const all = [...boxes,...minus];
   const uniq = a => a.sort((p,q)=>p-q).filter((v,i)=>!i || v-a[i-1]>.002);
   const xs = uniq(all.flatMap(b=>[b.x,b.x+b.w])), ys = uniq(all.flatMap(b=>[b.y,b.y+b.h]));
@@ -413,12 +417,16 @@ function susun(f) { // kumpulan dari paling atas ke paling bawah
 }
 // Bilik yang duduk di dalam rumah, ext, ruang terbuka atau bilik lain ialah isi, bukan tindihan: bekasnya tak dipotong dan luasnya masuk bekas itu.
 // Rumah asal (dan bilik yang bersambung dengannya) yang sudah ada sebelum ext dilukis di atasnya kekal rumah. b.milik ('ext' = ikut bekas, 'asal' = ikut rumah) ialah pilihan pengguna.
-const muat=(bs,o)=>region(bs.map(b=>({...b,x:b.x+Math.min(.012,b.w/4),y:b.y+Math.min(.012,b.h/4),w:b.w-Math.min(.024,b.w/2),h:b.h-Math.min(.024,b.h/2)})),o).area<.001;
+const diGaris=([,p,q],z)=>{ const L=Math.hypot(q[0]-p[0],q[1]-p[1]), t=((z[0]-p[0])*(q[0]-p[0])+(z[1]-p[1])*(q[1]-p[1]))/L; return t>.02&&t<L-.02&&Math.abs((z[0]-p[0])*(q[1]-p[1])-(z[1]-p[1])*(q[0]-p[0]))/L<.005 }; // titik di tengah garis condong bekas: tak perlu dim
+const petak=bs=>bs.map(({serong,...b})=>b); // tanpa sudut condong
+const muat=(bs,o)=>region(petak(bs).map(b=>({...b,x:b.x+Math.min(.012,b.w/4),y:b.y+Math.min(.012,b.h/4),w:b.w-Math.min(.024,b.w/2),h:b.h-Math.min(.024,b.h/2)})),petak(o)).area<.001&&dalamCondong(bs,o);
+// Bilik yang hampir semuanya (90%) di luar garis condong bukan isi: ia bahagian yang terkeluar.
+const dalamCondong=(bs,o)=>!o.some(k=>serongOf(k).length)||region(bs,o).area<=region(bs).area*.9;
 const rapat=(a,b)=>{ const x=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x), y=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y); return x>-.012&&y>-.012&&Math.max(x,y)>.05 };
 const luar=k=>!k.void&&(k.type==='ext'||k.open); // ext atau ruang terbuka: bukan sebahagian rumah
 function bekasLuar(L,i) { // ext atau ruang terbuka yang memegang L[i]; terkeluar sedikit (10%) atau merentas dua ext masih dikira di dalam
   const bs=L[i].bs, C=L.slice(i+1).filter(o=>luar(o.bs[0])&&o.bs.some(k=>bs.some(b=>kena(k,b)))); if (!C.length) return;
-  const A=region(bs).area, sisa=o=>region(bs,o).area, one=C.find(o=>sisa(o.bs)<=A*.1+1e-6); if (one) return one;
+  const A=region(petak(bs)).area, sisa=o=>region(petak(bs),petak(o)).area, one=C.find(o=>sisa(o.bs)<=A*.1+1e-6&&dalamCondong(bs,o.bs)); if (one) return one;
   for (const t of ['ext','asal']) { const T=C.filter(o=>o.bs[0].type===t); if (T.length>1&&sisa(T.flatMap(o=>o.bs))<=A*.1+1e-6) return T.sort((p,q)=>sisa(p.bs)-sisa(q.bs))[0] }
 }
 const namaUtama=b=>{ const n=b.name.toUpperCase().replace(/[^A-Z ]+/g,' ').replace(/\s+/g,' ').trim(); return MAIN.some(m=>n.includes(m)) };
@@ -434,7 +442,9 @@ function bekas(L,i,f) { // kumpulan yang memegang L[i], atau undefined
   const x=X&&!rumahAsal(L,i,X.bs,f)?X:null; return L.slice(i+1).find(o=>o===x||!o.bs[0].void&&!luar(o.bs[0])&&muat(bs,o.bs));
 }
 function layered(f) {
-  const L=susun(f), P=L.map((o,i)=>bekas(L,i,f)), dalam=(o,p)=>{ for (let q=P[L.indexOf(o)];q;q=P[L.indexOf(q)]) if (q===p) return true; return false };
+  for (const b of rooms(f)) TEPI.delete(b);
+  const L=susun(f), P=L.map((o,i)=>bekas(L,i,f)); L.forEach((o,i)=>{ const T=[]; for (let q=P[i];q;q=P[L.indexOf(q)]) T.push(...q.bs.flatMap(segitigaSendiri)); if (T.length) for (const b of o.bs) { const t=T.filter(t=>Math.min(...t.map(p=>p[0]))<b.x+b.w-.001&&Math.max(...t.map(p=>p[0]))>b.x+.001&&Math.min(...t.map(p=>p[1]))<b.y+b.h-.001&&Math.max(...t.map(p=>p[1]))>b.y+.001); if (t.length) TEPI.set(b,t) } });
+  const dalam=(o,p)=>{ for (let q=P[L.indexOf(o)];q;q=P[L.indexOf(q)]) if (q===p) return true; return false };
   const net=L.map(({bs},i)=>region(bs,L.slice(0,i).flatMap(o=>o.bs).filter(o=>bs.some(b=>kena(o,b)))));
   return L.map((me,i)=>{
     const {bs,n}=me, hit=L.slice(0,i).filter(o=>o.bs.some(x=>bs.some(b=>kena(x,b)))), isi=L.filter(o=>dalam(o,me)), cut=hit.filter(o=>!isi.includes(o)), top=cut.flatMap(o=>o.bs), full=region(bs,top), dry=top.filter(o=>!o.void), g=bs[0];
@@ -558,10 +568,10 @@ const dimHalf=(s,hor)=>(hor?s.length*DIM.txt*.62:DIM.txt)/2+DIM.gap;
 const liftStep=(s,hor)=>hor?DIM.txt+.08:s.length*DIM.txt*.62+.12;
 // Ukuran yang dah ditulis pada baris yang lebih dekat tidak diulang. Bahagian yang tinggal dipadatkan ke baris yang masih kosong.
 function dimRows(gs,hor) {
-  const seen=[], rows=[], same=(a,b)=>Math.abs(a[0]-b[0])<.013&&Math.abs(a[1]-b[1])<.013;
+  const seen=[], rows=[], same=(a,b)=>Math.abs(a[0]-b[0])<.006&&Math.abs(a[1]-b[1])<.006;
   for (const c of chains(gs,hor)) {
     const segs=c.slice(1).map((b,i)=>[c[i],b]).filter(s=>!seen.some(o=>same(s,o))); if (!segs.length) continue; seen.push(...segs);
-    const free=rows.find(r=>segs.every(s=>r.every(o=>s[0]>o[1]-.013||s[1]<o[0]+.013)));
+    const free=rows.find(r=>segs.every(s=>r.every(o=>s[0]>o[1]-.006||s[1]<o[0]+.006)));
     if (free) { free.push(...segs); free.sort((a,b)=>a[0]-b[0]) } else rows.push(segs);
   }
   return rows;
@@ -590,13 +600,13 @@ function dimParts({p,s,lift=0},fat=1) { // fat: lebarkan anak panah di skrin sah
 // Rantai dim ikut barisan bilik: setiap barisan yang berbeza dapat satu baris dim sendiri, bermula dari tepi rumah asal.
 function chains(gs,hor) {
   const voids=gs.filter(g=>g.void); gs=gs.filter(g=>!g.void).map(g=>g.dim?{...g,loops:g.dim}:g).filter(g=>g.loops.length); if (!gs.length) return []; // void tak diberi dim, dan tak memecahkan dim rumah
-  const P=hor?0:1, Q=1-P, uniq=A=>A.sort((a,b)=>a-b).filter((v,i,B)=>!i||v-B[i-1]>.012);
+  const P=hor?0:1, Q=1-P, uniq=A=>A.sort((a,b)=>a-b).filter((v,i,B)=>!i||v-B[i-1]>.006);
   const pts=gs.flatMap(g=>g.loops.flat()), asal=gs.filter(g=>g.type==='asal').flatMap(g=>g.loops.flat()), start=Math.min(...(asal.length?asal:pts).map(p=>p[P]));
   const bands=uniq(pts.map(p=>p[Q])); let rows=[];
   for (let i=1;i<bands.length;i++) {
     const m=(bands[i-1]+bands[i])/2, cut=[];
     for (const g of [...gs,...voids]) for (const l of g.loops) l.forEach((a,n)=>{ const b=l[(n+1)%l.length]; if (a[P]===b[P]&&m>Math.min(a[Q],b[Q])&&m<Math.max(a[Q],b[Q])&&(!g.void||pts.some(p=>Math.abs(p[P]-a[P])<.012))) cut.push(a[P]);
-      else if (serongLine(a,b)&&m>Math.min(a[Q],b[Q])&&m<Math.max(a[Q],b[Q])) for (const z of [a,b]) if (!g.void||pts.some(p=>Math.abs(p[P]-z[P])<.012)) cut.push(z[P]) }); // tepi void hanya memecahkan dim di bucu bilik atau ext
+      else if (serongLine(a,b)&&m>Math.min(a[Q],b[Q])&&m<Math.max(a[Q],b[Q])) for (const z of [a,b]) if (!g.items.some(k=>tepi(k).some(t=>diGaris(t,z)))&&(!g.void||pts.some(p=>Math.abs(p[P]-z[P])<.012))) cut.push(z[P]) }); // tepi void hanya memecahkan dim di bucu bilik atau ext
     if (cut.length) rows.push(uniq([start,...cut]));
   }
   // Ext yang bersambung dengan void: pecahkan dim di setiap bucunya (4.00 + 3.05, bukan 4.00 dan 7.05).
@@ -605,7 +615,7 @@ function chains(gs,hor) {
     const vs=l.map(p=>p[P]), lo=Math.min(...vs)-.012, hi=Math.max(...vs)+.012;
     rows=rows.map(r=>uniq([...r,...vs.filter(v=>r.some((b,i)=>i&&r[i-1]>=lo&&b<=hi&&v>r[i-1]+.012&&v<b-.012))]));
   }
-  const inside=(a,b)=>a.every(v=>b.some(w=>Math.abs(v-w)<.013));
+  const inside=(a,b)=>a.every(v=>b.some(w=>Math.abs(v-w)<.006));
   rows=rows.filter((a,i)=>!rows.some((b,j)=>i!==j&&inside(a,b)&&(!inside(b,a)||j<i))).sort((a,b)=>(b.at(-1)-b[0])-(a.at(-1)-a[0]));
   if (rows.length>3) rows=[...rows.slice(0,2),uniq(rows.slice(2).flat())]; // paling banyak tiga baris
   return rows;
@@ -668,6 +678,12 @@ function shapes(f) {
   }
   const all_=gs.flatMap(g=>g.loops.flat()); if (!all_.length) return []; // tiada bentuk yang tinggal
   const X=all_.map(p=>p[0]), Y=all_.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), y0=Math.min(...Y), y1=Math.max(...Y);
+  { const tulis=new Set(), miring=out.filter(o=>o.miring); // panjang dinding condong, ditulis selari di sebelah luar
+    for (const b of rs) for (const [c,p,q] of segitigaSendiri(b)) {
+      const [a,z]=p[0]<q[0]?[p,q]:[q,p], mx=(a[0]+z[0])/2, my=(a[1]+z[1])/2, L=Math.hypot(z[0]-a[0],z[1]-a[1]), key=[a,z].flat().map(v=>v.toFixed(3)).join(); if (tulis.has(key)||b.void||L<.6) continue;
+      if (!miring.some(({p:[u,v]})=>{ const l=Math.hypot(v[0]-u[0],v[1]-u[1]), t=((mx-u[0])*(v[0]-u[0])+(my-u[1])*(v[1]-u[1]))/l; return t>-.01&&t<l+.01&&Math.abs((mx-u[0])*(v[1]-u[1])-(my-u[1])*(v[0]-u[0]))/l<.01 })) continue; tulis.add(key);
+      let nx=(z[1]-a[1])/L, ny=-(z[0]-a[0])/L; if ((c[0]-mx)*nx+(c[1]-my)*ny<0) { nx=-nx; ny=-ny } text('DIMENSI',num(L),mx+nx*.27,my+ny*.27,.2,-Math.atan2(z[1]-a[1],z[0]-a[0])*180/Math.PI);
+    } }
   let gapY=y0-.6, gapX=x0-.8;
   for (const c of dimRows(gs,true)) gapY-=.55+dimChain(c,true,gapY,out);
   for (const c of dimRows(gs,false)) gapX-=1.1+dimChain(c,false,gapX,out);
@@ -716,7 +732,7 @@ function draw(fit=false) {
   for (const g of pages) for (const o of g.sh) {
     const s=!g.dx?o:o.p?{...o,p:o.p.map(([x,y])=>[x+g.dx,y])}:{...o,x:o.x+g.dx};
     const c=COL[s.layer], st={stroke:c,fill:'none','stroke-width':1.4,'vector-effect':'non-scaling-stroke',...(s.door?{'stroke-dasharray':'4 3'}:{})};
-    const label=s=>el('text',{x:s.x,y:s.y,fill:c,'font-size':s.h/.72,'font-family':'Arial','text-anchor':'middle','dominant-baseline':'central',...(s.rot?{transform:`rotate(-90 ${s.x} ${s.y})`}:{})},s.s);
+    const label=s=>el('text',{x:s.x,y:s.y,fill:c,'font-size':s.h/.72,'font-family':'Arial','text-anchor':'middle','dominant-baseline':'central',...(s.rot?{transform:`rotate(${-s.rot} ${s.x} ${s.y})`}:{})},s.s);
     if (s.t==='text') label(s);
     else if (s.t==='dim') { const d=dimParts(s,2);
       d.lines.forEach(p=>el('polyline',{...st,'stroke-width':1,points:p.map(p=>p.join()).join(' ')}));
@@ -843,7 +859,7 @@ function resizer(b,side,a) {
     resize(b,side,Math.abs(v-far),base); draw() }};
 }
 let edit=null;
-const readVal=()=>{ const n=parseFloat($('val').value.replace(',','.')); return n>0&&Number.isFinite(n)?n/UNIT[S.unit][0]:0 };
+const readVal=()=>angka($('val').value)||0;
 function openSize(b,s,at) {
   baru();
   edit={b,s,side:sizeSide(b,s),base:snapshot(b.floor),before:JSON.stringify(S),orig:b[s],dirty:false};
@@ -856,7 +872,7 @@ const live=()=>{ if (!edit) return; edit.dirty=true; const v=readVal(); if (v>=M
 function closeSize(keep=true) {
   if (!edit) return; const {b,s,side,base,before,orig,dirty}=edit; edit=null; $('pop').hidden=true;
   if (!dirty) return;
-  const last=b[s], v=keep&&readVal()||orig; resize(b,side,v,base);
+  const last=b[s], v=keep&&readVal()||orig; if (keep&&!readVal()) toast('Tulis satu nombor dalam meter, contohnya 3.05','Okey',()=>{}); resize(b,side,v,base);
   if (b[s]!==orig) { undo.push(before); if (undo.length>100) undo.shift() }
   $('undo').disabled=!undo.length;
   if (v!==last) render(); else draw(); // panel tak dibina semula, supaya butang yang sedang ditekan masih berfungsi
@@ -1290,7 +1306,7 @@ function props() {
   if (!sel) { add('small',{textContent:'Klik dua kali pada kotak untuk ubah nama dan ukuran. Tarik kotak untuk gerakkan, tarik bulatan di tepinya untuk tukar saiz. Roda tetikus untuk zoom. Kotak senama yang bersentuhan jadi satu bentuk. Klik kanan pada garisan, atau pilih kotak dan tekan P, untuk garisan putus-putus. Ctrl+Z untuk undur.'}); return }
   const b=sel, field=(label,value,set,o={})=>{ const l=add('label',{className:'f'}); add('span',{textContent:label},l);
     const i=add('input',{value,...o},l); i.onchange=()=>set(i.value); return i };
-  const size=(label,value,set)=>field(label,value,v=>{ const n=parseFloat(v.replace(',','.')); if (n>0&&Number.isFinite(n)) change(()=>set(n)); else render() },{inputMode:'decimal'});
+  const size=(label,value,set)=>field(label,value,v=>{ const n=angka(v,/^Luas/.test(label)?1e5:500); if (n) change(()=>set(n)); else { toast(`${v.trim()||'Kosong'}: tulis satu nombor dalam meter, contohnya 3.05`,'Okey',()=>{}); render() } },{inputMode:'decimal'});
   const u=UNIT[S.unit][0], un={m:'m',mm:'mm',ft:'kaki'}[S.unit];
   if (b.kind==='bilik') { // kosong = tiada tulisan; nama asal masih disimpan untuk senarai luas
     const i=field('Nama',b.hide?'':b.name,v=>v.trim()?rename(b,v.trim()):change(()=>(groups(b.floor).find(g=>g.items.includes(b))?.items||[b]).forEach(i=>i.hide=true)),{placeholder:'Kosong: tiada tulisan'}); i.setAttribute('list','names'); }
@@ -1366,7 +1382,7 @@ function render(fit=false) {
   F.scrollLeft=left; { const o=F.querySelector('.on'), x=o?o.offsetLeft-F.offsetLeft:0; if (o&&(x<F.scrollLeft||x+o.offsetWidth>F.scrollLeft+F.clientWidth)) F.scrollLeft=x-4 }
   document.body.classList.toggle('picked',!!sel&&!all);
   $('copyFloor').hidden=!canCopyFloor(); if (canCopyFloor()) $('copyFloor').textContent=copyFloorText();
-  $('house').value=S.house; $('unit').querySelectorAll('button').forEach(b=>{ const on=b.dataset.u===S.unit; b.className=on?'on':''; b.setAttribute('aria-pressed',on) }); $('undo').disabled=!undo.length;
+  $('house').value=S.house; $('undo').disabled=!undo.length;
   { const fs=all?[...Array(S.floors).keys()]:[floor], t=f=>m2(fs.reduce((a,n)=>a+f(n),0)); $('sumA').textContent=t(jumlahAsal); $('sumE').textContent=t(jumlahExt) }
   if (sel) { $('selName').textContent=sel.name; $('selSize').textContent=sel.kind==='pintu'?`Lebar ${num(sel.w)}`:`${num(sel.w)} x ${num(sel.h)}${sel.kind==='bilik'?`, ${m2(luasKotak(sel))}${leftOf(sel)}`:''}` }
   draw(fit); props(); areas(); batchUI();
@@ -1860,7 +1876,6 @@ let typed=''; addEventListener('focusin',e=>typed=e.target.value??'');
 $('new').onclick=()=>replacePlan('Mula pelan baru?',()=>{ S={house:'',unit:S.unit,floors:1,items:[],tindih:1}; sel=null; floor=0; all=false });
 $('sample').onclick=()=>replacePlan('Tukar ke contoh 3363?',()=>{ S=sample(); sel=null; floor=0; all=false });
 $('house').onchange=e=>change(()=>S.house=e.target.value);
-$('unit').onclick=e=>{ const u=e.target.dataset.u; if (u) change(()=>S.unit=u) };
 $('save').onclick=()=>saveFile('json',JSON.stringify({...S,edit:undefined},null,1));
 $('dxf').onclick=()=>saveFile('dxf',dxf());
 $('open').onclick=()=>$('file').click();
