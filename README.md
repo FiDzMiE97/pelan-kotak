@@ -14,6 +14,7 @@
 - Semuanya kotak: putih = asal, merah = ext, silang X = void.
 - Kotak senama yang bersentuhan ialah satu bentuk: nama, warna, garisan putus, seret dan salin kena pada semuanya. Yang tak bersentuhan tak terjejas. Kod: `piece()`.
 - Ext: tekan Ext, tarik dinding luar ke luar (atau tekan sekali untuk 1.50 m). Bila saiz ext ditukar, ia membesar menjauhi rumah.
+- Potong: tindihan rumah dengan ext dibuang daripada rumah (bentuk L); dinding penuh antara dua bilik sewarna dibuang = satu bentuk; selain itu garisan sahaja hilang dan luas kekal.
 - Void: Ubah > Void (X). Tiada tulisan, tak masuk luas, dan lantai yang dilukis di atasnya ditolak sendiri.
 - Saiz diisi sebagai lebar x panjang, atau luas + lebar.
 - Ukuran ext dari gambar ialah anggaran. Lukisan tidak menulis nota; bawah pelan hanya ada nama tingkat.
