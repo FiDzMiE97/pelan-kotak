@@ -369,7 +369,7 @@ function piece(b) {
   for (const i of out) for (const j of same) if (!out.includes(j)&&free(j)) { const x=lap(i,j,'x','w'), y=lap(i,j,'y','h'); if (x>.05&&y>-.012||y>.05&&x>-.012) out.push(j) }
   return out;
 }
-const adopt=(its,o)=>{ for (const b of its) for (const k of ['name','type','open','void','hide','luas','main','lapis']) if (o[k]===undefined) delete b[k]; else b[k]=o[k] };
+const adopt=(its,o)=>{ for (const b of its) for (const k of ['name','type','open','void','hide','luas','main','lapis','milik']) if (o[k]===undefined) delete b[k]; else b[k]=o[k] };
 // Bentuk `its` kini bersentuhan dengan kotak senama yang lain: ikut kotak yang sudah ada itu.
 function settle(its) {
   const o=piece(its[0]).find(i=>!its.includes(i)); if (!o||mergeKey(o)===mergeKey(its[0])) return;
@@ -411,10 +411,25 @@ function susun(f) { // kumpulan dari paling atas ke paling bawah
   const m=new Map(); for (const b of rooms(f)) { const k=mergeKey(b); m.set(k,[...(m.get(k)||[]),b]) }
   return [...m.values()].map((bs,n)=>({bs,n,l:lapis(bs),a:besar(bs)})).sort((p,q)=>q.l-p.l||(Math.abs(p.a-q.a)>.001?p.a-q.a:q.n-p.n));
 }
+// Bilik yang duduk habis di dalam rumah atau ext ialah isi, bukan tindihan: bekasnya tak dipotong dan luasnya masuk bekas itu.
+// Bilik asal yang melekat pada rumah dan sudah ada sebelum ext dilukis di atasnya kekal milik rumah. b.milik ('ext' atau 'asal') ialah pilihan pengguna.
+const muat=(bs,o)=>region(bs.map(b=>({...b,x:b.x+Math.min(.012,b.w/4),y:b.y+Math.min(.012,b.h/4),w:b.w-Math.min(.024,b.w/2),h:b.h-Math.min(.024,b.h/2)})),o).area<.001;
+const rapat=(a,b)=>{ const x=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x), y=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y); return x>-.012&&y>-.012&&Math.max(x,y)>.05 };
+function bekas(L,i,f) { // kumpulan yang memegang L[i], atau undefined
+  const bs=L[i].bs, g=bs[0], nom=o=>Math.min(...o.map(b=>S.items.indexOf(b))); if (!solid(g)||areaMode(g)==='own') return;
+  return L.slice(i+1).find(({bs:o})=>{
+    const k=o[0]; if (k.void||k.type==='asal'&&(!solid(k)||areaMode(k)==='own')||!muat(bs,o)) return false;
+    if (k.type!=='ext'||g.milik==='ext') return true; if (g.milik==='asal') return false;
+    return nom(bs)>nom(o)||!rooms(f).some(h=>h.type==='asal'&&!h.void&&!bs.includes(h)&&!muat([h],o)&&bs.some(b=>rapat(b,h)));
+  });
+}
 function layered(f) {
-  const L=susun(f); return L.map(({bs,n},i)=>{
-    const top=L.slice(0,i).flatMap(o=>o.bs).filter(o=>bs.some(b=>kena(o,b))), full=region(bs,top), dry=top.filter(o=>!o.void), g=bs[0];
-    return {n,name:g.name,type:g.type,open:g.open,void:!!g.void,items:bs,loops:full.loops,dim:dry.length<top.length?region(bs,dry).loops:full.loops,area:full.area,raw:top.length?region(bs).area:full.area,inside:false,best:full.best};
+  const L=susun(f), P=L.map((o,i)=>bekas(L,i,f)), dalam=(o,p)=>{ for (let q=P[L.indexOf(o)];q;q=P[L.indexOf(q)]) if (q===p) return true; return false };
+  const net=L.map(({bs},i)=>region(bs,L.slice(0,i).flatMap(o=>o.bs).filter(o=>bs.some(b=>kena(o,b)))));
+  return L.map((me,i)=>{
+    const {bs,n}=me, hit=L.slice(0,i).filter(o=>o.bs.some(x=>bs.some(b=>kena(x,b)))), isi=L.filter(o=>dalam(o,me)), cut=hit.filter(o=>!isi.includes(o)), top=cut.flatMap(o=>o.bs), full=region(bs,top), dry=top.filter(o=>!o.void), g=bs[0];
+    let akar=me; while (P[L.indexOf(akar)]) akar=P[L.indexOf(akar)];
+    return {n,pos:i,name:g.name,type:g.type,open:g.open,void:!!g.void,items:bs,loops:full.loops,dim:dry.length<top.length?region(bs,dry).loops:full.loops,net:net[i].area,area:net[i].area+isi.reduce((t,o)=>t+net[L.indexOf(o)].area,0),raw:region(bs).area,inside:false,best:net[i].best||full.best,cut,isi,bekas:P[i],milik:akar.bs[0].type};
   }).sort((p,q)=>p.n-q.n);
 }
 const above=b=>{ const L=susun(b.floor), i=L.findIndex(o=>o.bs.includes(b)), hit=o=>o.bs.some(x=>L[i].bs.some(y=>kena(x,y))); return {up:L.slice(0,i).filter(hit),down:L.slice(i+1).filter(hit),me:L[i].bs} };
@@ -457,14 +472,14 @@ const MAYBE=['UTAMA','RUMAH','BANGUNAN','KILANG','GUDANG','KEDAI','RUANG NIAGA',
 // Tanpa pilihan pengguna: solid masuk bangunan utama. Ruang terbuka (putus-putus) tidak pernah dikira dalam utama.
 const solid=b=>b.type==='asal'&&!b.open&&!b.void, areaMode=b=>b.luas||'in';
 function mainGroup(gs) {
-  const c=gs.filter(g=>g.type==='asal'&&!g.void&&!g.open&&!g.items.some(b=>areaMode(b)==='own')&&!g.items.some(b=>b.main===false)).sort((a,b)=>b.raw-a.raw), nm=g=>g.name.toUpperCase().replace(/[^A-Z ]+/g,' ').replace(/\s+/g,' ').trim();
+  const c=gs.filter(g=>g.type==='asal'&&g.milik!=='ext'&&!g.void&&!g.open&&!g.items.some(b=>areaMode(b)==='own')&&!g.items.some(b=>b.main===false)).sort((a,b)=>b.raw-a.raw), nm=g=>g.name.toUpperCase().replace(/[^A-Z ]+/g,' ').replace(/\s+/g,' ').trim();
   const big=Math.max(0,...gs.filter(g=>g.type==='asal'&&!g.void&&!g.open).map(g=>g.raw));
   const chosen=c.find(g=>g.items.some(b=>b.main)); if (chosen) return chosen;
   for (const n of MAIN) { const g=c.find(g=>nm(g).includes(n)); if (g) return g }
   return c.find(g=>g.raw>big-.01&&MAYBE.includes(nm(g)));
 }
-const houseArea = f => { if (S.tindih) return layered(f).filter(g=>solid(g.items[0])&&areaMode(g.items[0])!=='own').reduce((t,g)=>t+g.area,0); const a=rooms(f).filter(solid), hole=rooms(f).filter(v=>v.void&&!a.some(o=>holds(v,o)&&!holds(o,v))); return region(a.filter(b=>areaMode(b)!=='own'),[...a.filter(b=>areaMode(b)==='own'),...hole]).area };
-const extArea = f => S.tindih?layered(f).filter(g=>g.type==='ext').reduce((t,g)=>t+g.area,0):extNet(rooms(f).filter(b=>b.type==='ext'),f);
+const houseArea = f => { if (S.tindih) return layered(f).filter(g=>solid(g.items[0])&&areaMode(g.items[0])!=='own'&&g.milik!=='ext').reduce((t,g)=>t+g.net,0); const a=rooms(f).filter(solid), hole=rooms(f).filter(v=>v.void&&!a.some(o=>holds(v,o)&&!holds(o,v))); return region(a.filter(b=>areaMode(b)!=='own'),[...a.filter(b=>areaMode(b)==='own'),...hole]).area };
+const extArea = f => S.tindih?layered(f).filter(g=>g.milik==='ext').reduce((t,g)=>t+g.net,0):extNet(rooms(f).filter(b=>b.type==='ext'),f);
 const m2 = a => round2(a).toFixed(2)+' m²';
 
 // Dinding sebagai garisan tunggal: bahagian yang dikongsi dua bilik dilukis sekali (yang solid menang),
@@ -849,8 +864,8 @@ function fixCuts() { // versi pertama Potong tiada pemilik
   S.items=S.items.filter(i=>!old.includes(i)); for (const o of old) addCut(o.floor,o.hor,o.hor?o.y:o.x,o.hor?o.x:o.y,o.hor?o.x+o.w:o.y+o.h);
 }
 function addCut(f,hor,at,a,b) {
-  const m=(a+b)/2, seen=S.tindih&&[-.02,.02].map(d=>layered(f).find(g=>inLoops(g.loops,hor?[m,at+d]:[at+d,m]))); // yang tersembunyi tak dipotong, supaya petaknya kembali penuh nanti
-  for (const k of rooms(f)) { const e=onEdge(k,hor,at,a,b); if (!e||seen&&!seen.some(g=>g?.items.includes(k))) continue; if (!k.id) k.id=newId();
+  const m=(a+b)/2, seen=S.tindih&&[-.02,.02].flatMap(d=>layered(f).filter(g=>inLoops(g.loops,hor?[m,at+d]:[at+d,m]))); // yang tersembunyi tak dipotong, supaya petaknya kembali penuh nanti
+  for (const k of rooms(f)) { const e=onEdge(k,hor,at,a,b); if (!e||seen&&!seen.some(g=>g.items.includes(k))) continue; if (!k.id) k.id=newId();
     const [lo,hi]=e; S.items.push({kind:'potong',name:'Potongan',floor:f,type:'asal',own:k.id,hor,...(hor?{x:lo,y:at,w:hi-lo,h:.001}:{x:at,y:lo,w:.001,h:hi-lo})}) }
 }
 // Selepas menyalin: kotak baru dapat id sendiri dan potongannya ikut.
@@ -1009,7 +1024,7 @@ function carve({g,rects}) { // pecahkan kotak supaya bahagian itu betul-betul ti
 }
 // Bilik di kiri dan kanan garisan: kumpulan terkecil yang mengandungi titik itu.
 function pairAt(piece,gs=groups(floor)) {
-  const at=p=>gs.filter(g=>g.void||S.tindih?inLoops(g.loops,p):g.items.some(b=>inBox(b,p))).sort((a,b)=>region(a.items).area-region(b.items).area)[0], [a,b]=sides(piece).map(at);
+  const at=p=>gs.filter(g=>g.void||S.tindih?inLoops(g.loops,p):g.items.some(b=>inBox(b,p))).sort((a,b)=>S.tindih?a.pos-b.pos:region(a.items).area-region(b.items).area)[0], [a,b]=sides(piece).map(at);
   return a&&b&&a!==b?[a,b]:null;
 }
 const mayJoin=([a,b])=>a.type===b.type&&a.open===b.open; // void dikira putih, sama macam bilik asal
@@ -1259,10 +1274,10 @@ function props() {
   if (b.kind==='bilik') { // kosong = tiada tulisan; nama asal masih disimpan untuk senarai luas
     const i=field('Nama',b.hide?'':b.name,v=>v.trim()?rename(b,v.trim()):change(()=>(groups(b.floor).find(g=>g.items.includes(b))?.items||[b]).forEach(i=>i.hide=true)),{placeholder:'Kosong: tiada tulisan'}); i.setAttribute('list','names'); }
   if (b.kind==='bilik' && solid(b)) {
-    const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), now=mainGroup(gs)===g?'main':areaMode(b), l=add('label',{className:'f'}); add('span',{textContent:'Kira luas'},l);
-    const e=add('select',{},l); for (const [v,t] of [['main','Ruang utama (tulis jumlah)'],['in','Masuk utama'],['show','Masuk utama, tulis luas'],['own','Asingkan, tulis luas']]) add('option',{value:v,textContent:t,selected:v===now},e);
+    const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), dlmExt=S.tindih&&susun(b.floor).find(o=>o.bs[0].type==='ext'&&muat(g.items,o.bs)), now=mainGroup(gs)===g?'main':areaMode(b)==='in'&&dlmExt&&g.milik==='ext'?'ext':areaMode(b), l=add('label',{className:'f'}); add('span',{textContent:'Kira luas'},l);
+    const e=add('select',{},l); for (const [v,t] of [['main','Ruang utama (tulis jumlah)'],['in','Masuk utama'],['show','Masuk utama, tulis luas'],['own','Asingkan, tulis luas']].flatMap(o=>o[0]==='in'&&dlmExt?[['ext','Masuk '+dlmExt.bs[0].name],['in','Masuk rumah asal']]:[o])) add('option',{value:v,textContent:t,selected:v===now},e);
     e.onchange=()=>change(()=>{ const v=e.value; if (v==='main') rooms(b.floor).forEach(i=>{ if (i.main) delete i.main });
-      g.items.forEach(i=>{ i.main=v==='main'; if (v==='main') delete i.luas; else i.luas=v }) });
+      g.items.forEach(i=>{ i.main=v==='main'; if (v==='main') delete i.luas; else i.luas=v==='ext'?'in':v; if (dlmExt&&(v==='ext'||v==='in'||v==='main')) i.milik=v==='ext'?'ext':'asal' }) });
   }
   const near=b.kind==='bilik'?neighbours(b):[];
   if (near.length) { const l=add('label',{className:'f'}); add('span',{textContent:'Gabung dengan'},l); const e=add('select',{},l); add('option',{value:'',textContent:'Tidak'},e);
@@ -1282,7 +1297,7 @@ function props() {
     const chk=(k,t)=>{ const l=add('label',{className:'c'}); add('input',{type:'checkbox',checked:b[k],onchange:()=>dashed(b)},l); l.append(t) };
     chk('open','Ruang terbuka (garisan putus)');
   }
-  if (b.kind==='bilik'&&S.tindih) { const o=above(b), left=leftOf(b); if (o.up.length||o.down.length) {
+  if (b.kind==='bilik'&&S.tindih) { const o=above(b), left=leftOf(b), G=groups(b.floor).find(g=>g.items.includes(b)); o.up=o.up.filter(k=>G.cut.some(c=>c.bs[0]===k.bs[0])); o.down=o.down.filter(k=>groups(b.floor).find(g=>g.items[0]===k.bs[0])?.cut.some(c=>c.bs[0]===o.me[0])); if (G.bekas) add('small',{textContent:`Di dalam ${G.bekas.bs[0].name}, luasnya dah termasuk di situ.`}); if (o.up.length||o.down.length) {
     add('small',{textContent:(o.up.length?`Dipotong oleh ${[...new Set(o.up.map(k=>k.bs[0].name))].join(', ')}. `:'')+(o.down.length?`Memotong ${[...new Set(o.down.map(k=>k.bs[0].name))].join(', ')}. `:'')+(left?`Luas${left.replace(/[()]/g,'')}.`:'')});
     row=add('div',{className:'row'}); if (o.up.length) add('button',{textContent:'Ke atas',onclick:()=>setLapis(b,true)},row); if (o.down.length) add('button',{textContent:'Ke bawah',onclick:()=>setLapis(b,false)},row) } }
   row=add('div',{className:'row'});
