@@ -90,6 +90,7 @@ dialog p{margin:0 0 14px;line-height:1.45}dialog button{display:block;width:100%
 #toast{position:fixed;left:calc(50% + (var(--rail) - var(--side))/2);bottom:60px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:max-content;max-width:min(560px,calc(100vw - var(--rail) - var(--side) - 20px));padding:12px 14px;border-radius:14px;background:#fff;box-shadow:0 6px 28px #000a;z-index:10;line-height:1.4}
 #msg{flex:1 1 auto}#tbtn{display:flex;gap:8px}#toast button{padding:6px 14px}
 #warn{flex:none;padding:8px 12px;background:#ffe08a}
+#upd{flex:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px calc(var(--side) + 12px) 8px calc(var(--rail) + 12px);background:#dcebf5}#upd span{flex:1 1 170px;font-weight:600}
 #shade{display:none;position:fixed;inset:var(--top) 0 0;background:#0c1216a8;z-index:8}
 /* Latihan */
 #tour{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none}
@@ -157,13 +158,14 @@ aside{left:auto;top:0;width:330px;max-height:none!important;border-radius:16px 0
     <button data-go="simpan"><span>Simpan ke fail<small>AutoCAD, kerja, senarai</small></span></button>
     <button id="qFlip2" class="phone"><span>Flip rumah<small>Tukar kiri dan kanan</small></span></button>
     <button class="phone" data-open="photos"><span>Gambar rujukan<small>Tengok gambar sambil melukis</small></span></button>
-    <button data-go="tutorial"><span>Tutorial<small>Belajar sambil buat</small></span></button><button id="instBtn" hidden><span>Pasang sebagai app<small>Ikon di skrin utama, boleh guna tanpa internet</small></span></button></div>
+    <button data-go="tutorial"><span>Tutorial<small>Belajar sambil buat</small></span></button><button id="instBtn" hidden><span>Pasang sebagai app<small>Ikon di skrin utama, boleh guna tanpa internet</small></span></button><button id="verBtn" hidden><span>Semak versi baru<small id="verNow">Pastikan app ini yang terkini</small></span></button></div>
   <div class="pg buka"><button class="back" data-go="">‹&nbsp; Buka</button><button id="open"><span>Buka fail<small>Fail kerja atau senarai rumah</small></span></button><button id="old"><span>Pelan lama<small>Salinan yang app simpan sendiri</small></span></button><button id="sample"><span>Contoh 3363<small>Pelan siap untuk dicuba</small></span></button></div>
   <div class="pg simpan"><button class="back" data-go="">‹&nbsp; Simpan ke fail</button><button id="dxf"><span>AutoCAD, pelan ini sahaja<small>Garisan biasa tanpa block. Untuk block, guna Senarai.</small></span></button><button id="save"><span>Fail kerja<small>Untuk sambung lukis kemudian</small></span></button><button id="lstSave"><span>Senarai rumah<small>Untuk sambung di komputer lain</small></span></button></div>
   <div class="pg tutorial"><button class="back" data-go="">‹&nbsp; Tutorial</button><button id="tourBtn"><span>Cara melukis<small>Dari kotak pertama sampai siap</small></span></button><button id="tourBtn2"><span>Template dan senarai rumah<small>Untuk buat banyak rumah</small></span></button></div>
 </div>
 <div id="tplPop" class="drop"><h2>Pilih template</h2><div id="tplList"></div>
   <div class="row"><button id="tplSave" class="main">Simpan rumah ini</button><button id="tplLoad">Muat dari fail</button></div></div>
+<div id="upd" role="status" hidden><span>Versi baru XpressCAD sudah sedia.</span><button id="updGo" class="main">Kemas kini</button><button id="updX">Nanti</button></div>
 <div id="warn" hidden>Browser ini tak dapat simpan pelan secara automatik. Tekan ☰, <b>Simpan ke fail</b>, <b>Fail kerja</b> selalu supaya pelan tak hilang.</div>
 <div id="add"><div id="tools">
   <button id="addBox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20V19H4Z"/></svg>Kotak</button>
@@ -1920,6 +1922,29 @@ addEventListener('load',()=>setTimeout(()=>document.body.append(Object.assign(do
   addEventListener('load',()=>setTimeout(()=>{ if (siap) return; if (window.pasang) tawar(); else addEventListener('boleh-pasang',tawar,{once:true}) },1200));
   addEventListener('appinstalled',()=>{ btn.hidden=true });
   if (web) navigator.serviceWorker?.register('sw.js').catch(console.warn) }
+</script>
+<script>
+// Kemas kini: sw.js membanding fail di internet dengan salinan dalam telefon. Tiada nombor versi untuk dinaikkan.
+if (/^http/.test(location.protocol)&&'serviceWorker' in navigator) {
+  const el=id=>document.getElementById(id), tulisVersi=t=>{ el('verNow').textContent='Versi '+t }, beritahu=t=>toast(t,'Tutup',()=>{});
+  const tunjuk=()=>{ if (!el('tour').hidden) return setTimeout(tunjuk,3000); if (!el('upd').hidden) return; el('upd').hidden=false; dispatchEvent(new Event('resize')) }; // jangan ganggu latihan
+  const tanya=(t,had)=>new Promise(async ok=>{ setTimeout(()=>ok(null),had); try { const r=await navigator.serviceWorker.ready, c=new MessageChannel(); c.port1.onmessage=e=>ok(e.data); r.active.postMessage(t,[c.port2]) } catch { ok(null) } });
+  const tarikhVersi=v=>new Date(v).toLocaleString('ms-MY',{dateStyle:'medium',timeStyle:'short'});
+  let v0=0, akhir=0; const mula=async()=>{ const r=await tanya('versi',8000); if (r?.v&&!v0) { v0=r.v; tulisVersi(tarikhVersi(v0)) } };
+  const semakVersi=async tekan=>{ akhir=Date.now(); const r=navigator.onLine===false?null:await tanya('semak',45000), ada=!!r&&(r.s==='baru'||!!v0&&!!r.v&&r.v!==v0);
+    if (ada) tunjuk(); else if (tekan) beritahu(!r||r.s==='gagal'?'Tak dapat semak versi baru. Cuba lagi bila ada internet.':'Anda sudah guna versi terkini.') };
+  const pasangVersi=async()=>{ await tanya('pakai',15000); try { sessionStorage.barudikemas='1' } catch {} location.reload() };
+  el('verBtn').hidden=false; el('verBtn').onclick=()=>{ popTo(''); beritahu('Sedang menyemak versi baru.'); semakVersi(true) };
+  el('updX').onclick=()=>{ el('upd').hidden=true; dispatchEvent(new Event('resize')) };
+  el('updGo').onclick=async()=>{ document.activeElement?.blur(); // medan yang sedang ditaip disimpan dahulu
+    if (!el('warn').hidden&&!await ask('Pelan belum selamat','Browser ini tak dapat simpan sendiri. Kalau app dimuat semula sekarang, pelan di skrin akan hilang. Simpan ke fail dahulu.',[['ya','Kemas kini juga','bin']])) return;
+    el('updGo').disabled=true; el('updGo').textContent='Mengemas kini'; pasangVersi() };
+  addEventListener('load',()=>setTimeout(()=>{ mula(); semakVersi() },2500));
+  navigator.serviceWorker.addEventListener('controllerchange',mula);
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden&&Date.now()-akhir>300000) semakVersi() }); // app dibuka semula dari latar belakang
+  addEventListener('online',()=>semakVersi()); setInterval(()=>{ if (!document.hidden&&Date.now()-akhir>1200000) semakVersi() },60000); // app yang dibiarkan terbuka
+  addEventListener('load',()=>setTimeout(()=>{ try { if (sessionStorage.barudikemas) { delete sessionStorage.barudikemas; beritahu('XpressCAD sudah dikemas kini. Pelan anda kekal.') } } catch {} },600));
+}
 </script>
 </body>
 </html>

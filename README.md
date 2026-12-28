@@ -8,6 +8,9 @@
 - **Android / PC (Chrome atau Edge):** ☰ > Pasang sebagai app.
 - **iPhone (Safari):** Share > Add to Home Screen.
 
+## Kemas kini
+Push sahaja, tiada nombor versi untuk dinaikkan. App membanding failnya dengan yang di internet dan menunjukkan **Versi baru sudah sedia**. Kalau butang tak ditekan, versi baru masuk sendiri bila app dibuka semula. Semak sendiri: ☰ > Semak versi baru. Fail baru yang app perlukan mesti ditambah dalam `F` di `sw.js`.
+
 `pelan.html` ialah alamat lama dan terus membuka app baru. Pelan lama kekal kerana kunci simpanan (`pelan`, `pelanLama` dan lain-lain) tidak ditukar.
 
 ## Keputusan setakat ini
