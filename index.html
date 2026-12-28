@@ -417,7 +417,7 @@ const muat=(bs,o)=>region(bs.map(b=>({...b,x:b.x+Math.min(.012,b.w/4),y:b.y+Math
 const rapat=(a,b)=>{ const x=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x), y=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y); return x>-.012&&y>-.012&&Math.max(x,y)>.05 };
 const luar=k=>!k.void&&(k.type==='ext'||k.open); // ext atau ruang terbuka: bukan sebahagian rumah
 function bekasLuar(L,i) { // ext atau ruang terbuka yang memegang L[i]; terkeluar sedikit (10%) atau merentas dua ext masih dikira di dalam
-  const bs=L[i].bs, ext=bs[0].type==='ext', C=L.slice(i+1).filter(o=>luar(o.bs[0])&&(!ext||o.bs[0].type==='ext')&&o.bs.some(k=>bs.some(b=>kena(k,b)))); if (!C.length) return;
+  const bs=L[i].bs, C=L.slice(i+1).filter(o=>luar(o.bs[0])&&o.bs.some(k=>bs.some(b=>kena(k,b)))); if (!C.length) return;
   const A=region(bs).area, sisa=o=>region(bs,o).area, one=C.find(o=>sisa(o.bs)<=A*.1+1e-6); if (one) return one;
   for (const t of ['ext','asal']) { const T=C.filter(o=>o.bs[0].type===t); if (T.length>1&&sisa(T.flatMap(o=>o.bs))<=A*.1+1e-6) return T.sort((p,q)=>sisa(p.bs)-sisa(q.bs))[0] }
 }
@@ -430,7 +430,7 @@ function rumahAsal(L,i,o,f) { // L[i] ada di dalam o, tetapi ia sebahagian rumah
   return out.some(k=>k===big||!muat(k,o));
 }
 function bekas(L,i,f) { // kumpulan yang memegang L[i], atau undefined
-  const bs=L[i].bs, g=bs[0]; if (g.void||areaMode(g)==='own'||g.type==='asal'&&g.open) return; const X=bekasLuar(L,i); if (g.type==='ext') return X;
+  const bs=L[i].bs, g=bs[0]; if (!solid(g)||areaMode(g)==='own') return; const X=bekasLuar(L,i); // ext sentiasa ruang lain, walaupun di dalam ext lain
   const x=X&&!rumahAsal(L,i,X.bs,f)?X:null; return L.slice(i+1).find(o=>o===x||!o.bs[0].void&&!luar(o.bs[0])&&muat(bs,o.bs));
 }
 function layered(f) {
@@ -500,7 +500,7 @@ function jauh(gs) {
 const luasUtama=(f,gs=groups(f))=>houseArea(f)-jauh(gs).reduce((t,g)=>t+g.area,0);
 // Jumlah yang dipaparkan = jumlah angka yang tertulis pada label, supaya sama bila dicampur di kalkulator.
 const jumlahAsal=(f,gs=groups(f))=>{ const J=jauh(gs); return J.length?round2(luasUtama(f,gs))+J.reduce((t,g)=>t+round2(g.area),0):round2(houseArea(f)) };
-const jumlahExt=(f,gs=groups(f))=>{ const e=extArea(f), R=gs.filter(g=>g.type==='ext'&&!g.inside&&!g.bekas); return Math.abs(R.reduce((t,g)=>t+g.area,0)-e)<.005?R.reduce((t,g)=>t+round2(g.area),0):round2(e) };
+const jumlahExt=(f,gs=groups(f))=>{ const e=extArea(f), R=gs.filter(g=>g.type==='ext'&&!g.inside); return Math.abs(R.reduce((t,g)=>t+g.area,0)-e)<.005?R.reduce((t,g)=>t+round2(g.area),0):round2(e) };
 const m2 = a => round2(a).toFixed(2)+' m²';
 
 // Dinding sebagai garisan tunggal: bahagian yang dikongsi dua bilik dilukis sekali (yang solid menang),
@@ -625,7 +625,7 @@ function shapes(f) {
     if (g.void) { for (const [a,b] of crosses(g)) line('ASAL',...a,...b); continue }
     if (g.items.every(b=>b.hide)) continue; // Nama dikosongkan: tiada tulisan langsung
     if (!g.best) continue;
-    const r=g.best, living=g===main, area=living||asing.includes(g)||g.type==='ext'&&!g.bekas||g.open&&g.type==='asal'||g.type==='asal'&&areaMode(g.items[0])!=='in'?[`(${m2(living?luasUtama(f,gs):g.area)})`]:[];
+    const r=g.best, living=g===main, area=living||asing.includes(g)||g.type==='ext'||g.open||areaMode(g.items[0])!=='in'?[`(${m2(living?luasUtama(f,gs):g.area)})`]:[];
     const fit=(W,H)=>{ // pecahkan nama kepada baris dan cari saiz terbesar untuk ruang W x H
       const lines=[''], full=Math.min(.2, W*.92/(g.name.length*CW));
       for (const w of g.name.toUpperCase().split(/\s+/)) {
@@ -1294,9 +1294,9 @@ function props() {
   const u=UNIT[S.unit][0], un={m:'m',mm:'mm',ft:'kaki'}[S.unit];
   if (b.kind==='bilik') { // kosong = tiada tulisan; nama asal masih disimpan untuk senarai luas
     const i=field('Nama',b.hide?'':b.name,v=>v.trim()?rename(b,v.trim()):change(()=>(groups(b.floor).find(g=>g.items.includes(b))?.items||[b]).forEach(i=>i.hide=true)),{placeholder:'Kosong: tiada tulisan'}); i.setAttribute('list','names'); }
-  if (b.kind==='bilik' && (solid(b)||b.type==='ext'&&S.tindih&&bekasSini(b))) {
-    const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), dlmExt=S.tindih&&bekasSini(b), now=mainGroup(gs)===g?'main':areaMode(b)==='in'&&dlmExt&&(g.type==='ext'||g.bekas?.bs[0]===dlmExt.bs[0])?'ext':areaMode(b), l=add('label',{className:'f'}); add('span',{textContent:'Kira luas'},l);
-    const e=add('select',{},l); for (const [v,t] of [['main','Ruang utama (tulis jumlah)'],['in','Masuk utama'],['show','Masuk utama, tulis luas'],['own','Asingkan, tulis luas']].filter(o=>g.type==='asal'||o[0]==='in'||o[0]==='own').flatMap(o=>o[0]==='in'&&dlmExt&&g.type==='ext'?[['ext','Masuk '+dlmExt.bs[0].name]]:o[0]==='in'&&dlmExt?[['ext','Masuk '+dlmExt.bs[0].name],['in','Masuk rumah asal']]
+  if (b.kind==='bilik' && solid(b)) {
+    const gs=groups(b.floor), g=gs.find(g=>g.items.includes(b)), dlmExt=S.tindih&&bekasSini(b), now=mainGroup(gs)===g?'main':areaMode(b)==='in'&&dlmExt&&g.bekas?.bs[0]===dlmExt.bs[0]?'ext':areaMode(b), l=add('label',{className:'f'}); add('span',{textContent:'Kira luas'},l);
+    const e=add('select',{},l); for (const [v,t] of [['main','Ruang utama (tulis jumlah)'],['in','Masuk utama'],['show','Masuk utama, tulis luas'],['own','Asingkan, tulis luas']].flatMap(o=>o[0]==='in'&&dlmExt?[['ext','Masuk '+dlmExt.bs[0].name],['in','Masuk rumah asal']]
       :jauh(gs).includes(g)&&o[0]==='in'?[['in','Bangunan berasingan, tulis luas']]:jauh(gs).includes(g)&&o[0]==='show'&&areaMode(b)!=='show'?[]:[o])) add('option',{value:v,textContent:t,selected:v===now},e);
     e.onchange=()=>change(()=>{ const v=e.value; if (v==='main') rooms(b.floor).forEach(i=>{ if (i.main) delete i.main });
       g.items.forEach(i=>{ i.main=v==='main'; if (v==='main') delete i.luas; else i.luas=v==='ext'?'in':v; if (dlmExt&&(v==='ext'||v==='in'||v==='main')) i.milik=v==='ext'?'ext':'asal' }) });
@@ -1347,7 +1347,7 @@ function areas() {
   let ext=0; // jumlah baris yang dibundarkan, supaya sama dengan yang dicampur di kalkulator
   for (let f=0;f<S.floors;f++) { if (!rooms(f).length) continue; const t=floorName(f).toLowerCase();
     const ha=houseArea(f), md=g=>solid(g)?areaMode(g.items[0]):'', mg=mainGroup(groups(f)); if (ha>.005) row('Rumah asal, '+t,jumlahAsal(f)); jauh(groups(f)).filter(g=>md(g)!=='show').forEach(g=>row(`${g.name}, ${t} (berasingan, dah termasuk)`,g.area));
-    groups(f).filter(g=>g.area>.004&&!g.void).filter(g=>g.type==='ext'?!g.bekas:g.open||md(g)==='own'||md(g)==='show'&&g.name!==mg?.name).forEach(g=>row(`${g.name}, ${t}${md(g)==='show'?' (dah termasuk)':''}${g.inside?' (dalam rumah, tak masuk jumlah)':''}`,g.area,g.type==='ext'?'ext':'')); ext+=jumlahExt(f) }
+    groups(f).filter(g=>g.area>.004&&!g.void).filter(g=>g.open||g.type==='ext'||md(g)==='own'||md(g)==='show'&&g.name!==mg?.name).forEach(g=>row(`${g.name}, ${t}${md(g)==='show'?' (dah termasuk)':''}${g.inside?' (dalam rumah, tak masuk jumlah)':''}`,g.area,g.type==='ext'?'ext':'')); ext+=jumlahExt(f) }
   row('Jumlah ext',ext,'ext sum');
 }
 const goFloor=f=>{ all=false; floor=f; sel=null; render(true) };
