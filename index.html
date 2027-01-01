@@ -142,6 +142,15 @@ header{flex-wrap:nowrap;height:var(--top);padding:0 8px}#tplBtn{flex:0 1 auto;he
 .drop,#menu,#tplPop{left:100px;right:auto;width:360px;max-height:calc(100dvh - 60px)}
 aside{left:auto;top:0;width:330px;max-height:none!important;border-radius:16px 0 0 0}#toast{left:102px;bottom:8px;right:auto;max-width:460px}
 }
+#dwgDrop{position:fixed;inset:12px;z-index:60;display:flex;align-items:center;justify-content:center;border:3px dashed #9fd0ee;border-radius:16px;background:#26404ff2;color:#fff;font-size:22px;font-weight:600;pointer-events:none}
+#wrap #dwgLatar{position:absolute;left:10px;top:10px}
+#dwgQ{width:min(560px,94vw);max-height:94vh;max-height:94dvh}
+#dwgQ .dwgPelan{background:#212830;border-radius:12px;padding:6px}#dwgQ .dwgPelan svg{display:block;width:100%;height:min(46vh,400px)}#dwgQ polygon:focus-visible{outline:3px solid #ffd34d}
+#dwgQ p{margin:8px 0;white-space:pre-line}#dwgQ .bad{color:var(--red)}#dwgQ .bad:empty{margin:0}#dwgQ .baik{color:var(--go)}
+#dwgQ .dwgMedan,#dwgQ .dwgTingkat label{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:8px;margin-top:8px}#dwgQ input,#dwgQ select{width:100%;min-width:0;font-size:16px}
+#dwgQ .dwgNama{display:flex;gap:8px;align-items:end;margin-top:8px}#dwgQ .dwgNama[hidden]{display:none!important}#dwgQ .dwgNama label{flex:1;min-width:0}#dwgQ .dwgNama button{width:auto;min-height:42px;margin:0}
+.dwgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;max-height:56vh;overflow:auto;padding:3px}.dwgGrid button{margin:0!important;padding:6px;text-align:center!important;border:3px solid transparent}.dwgGrid button[aria-pressed=true]{border-color:var(--go);background:#e3f2e8}.dwgGrid svg{display:block;width:100%;height:96px;background:#212830;border-radius:8px}.dwgGrid span{display:block;margin-top:4px;overflow-wrap:anywhere}
+#dwgQ .dwgPelan svg{height:min(36vh,380px)}#dwgQ>.main{position:sticky;bottom:0;box-shadow:0 0 0 6px #fff}
 </style>
 </head>
 <body>
@@ -164,7 +173,7 @@ aside{left:auto;top:0;width:330px;max-height:none!important;border-radius:16px 0
   <div class="pg tutorial"><button class="back" data-go="">‹&nbsp; Tutorial</button><button id="tourBtn"><span>Cara melukis<small>Dari kotak pertama sampai siap</small></span></button><button id="tourBtn2"><span>Template dan senarai rumah<small>Untuk buat banyak rumah</small></span></button></div>
 </div>
 <div id="tplPop" class="drop"><h2>Pilih template</h2><div id="tplList"></div>
-  <div class="row"><button id="tplSave" class="main">Simpan rumah ini</button><button id="tplLoad">Muat dari fail</button></div></div>
+  <div class="row"><button id="tplSave" class="main">Simpan rumah ini</button><button id="tplLoad">Muat DWG atau fail</button></div></div>
 <div id="upd" role="status" hidden><span>Versi baru XpressCAD sudah sedia.</span><button id="updGo" class="main">Kemas kini</button><button id="updX">Nanti</button></div>
 <div id="warn" hidden>Browser ini tak dapat simpan pelan secara automatik. Tekan ☰, <b>Simpan ke fail</b>, <b>Fail kerja</b> selalu supaya pelan tak hilang.</div>
 <div id="add"><div id="tools">
@@ -178,7 +187,7 @@ aside{left:auto;top:0;width:330px;max-height:none!important;border-radius:16px 0
   <button id="qClear" title="Balik ke template"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4V10H10M4.5 10A8 8 0 1 1 5 16"/></svg>Reset</button></div>
   <div id="acts"><button class="phone" id="listBtn" data-open="batch">Senarai 0</button><button id="qAdd" class="go">Masuk senarai</button></div></div>
 <main>
-  <div id="wrap"><svg id="plan"></svg><button id="fit" hidden>Nampak semua</button><button id="copyFloor" hidden></button><div id="sum"><span>Asal <b id="sumA"></b></span><span class="e">Ext <b id="sumE"></b></span></div><div id="cutBar"><span id="barText"></span><button id="cutDone" class="on">Siap</button></div></div>
+  <div id="wrap"><svg id="plan"></svg><button id="fit" hidden>Nampak semua</button><button id="dwgLatar" hidden>Sembunyi garisan DWG</button><button id="copyFloor" hidden></button><div id="sum"><span>Asal <b id="sumA"></b></span><span class="e">Ext <b id="sumE"></b></span></div><div id="cutBar"><span id="barText"></span><button id="cutDone" class="on">Siap</button></div></div>
   <aside>
     <button id="closeSheet" class="phone">Tutup</button>
     <section id="batch">
@@ -200,7 +209,7 @@ aside{left:auto;top:0;width:330px;max-height:none!important;border-radius:16px 0
 <div id="tour" role="region" aria-label="Latihan" hidden><div id="tourHole"></div><i></i><i></i><i></i><i></i><div id="tourCard"><div id="tourBar"><b></b></div><div aria-live="polite"><h2 id="tourTitle"></h2><p id="tourText"></p></div><div class="btns"><button id="tourSkip">Langkau</button><button id="tourShow">Tunjukkan</button><button id="tourNext" class="on">Seterusnya</button></div></div></div>
 <dialog id="ask"></dialog><div id="toast" hidden><span id="msg"></span><span id="tbtn"></span></div>
 <div id="pop" hidden><button id="less" aria-label="Kecilkan">−</button><input id="val" inputmode="decimal" aria-label="Saiz"><button id="more" aria-label="Besarkan">+</button></div>
-<input id="file" type="file" accept=".json" hidden><input id="tplFile" type="file" accept=".json" multiple hidden>
+<input id="file" type="file" accept=".json" hidden><input id="tplFile" type="file" multiple hidden><div id="dwgDrop" hidden>Lepaskan fail DWG di sini</div><dialog id="dwgQ"></dialog>
 <datalist id="names"><option>Kediaman<option>Bangunan Utama<option>Ruang Utama<option>Rumah Utama<option>Rumah Asal<option>Ruang Tamu<option>Ruang Keluarga<option>Ruang Makan<option>Ruang Niaga<option>Kedai<option>Pejabat<option>Kilang<option>Gudang<option>Dewan<option>Surau<option>Stor<option>Dapur<option>Bilik Tidur 1<option>Bilik Tidur 2<option>Bilik Tidur 3<option>Bilik Tidur 4<option>Bilik Air 1<option>Bilik Air 2<option>Bilik Air 3<option>Tempat Letak Kereta<option>Balkoni<option>Ext Sisi<option>Ext Hadapan<option>Ext Belakang</datalist>
 <script type="text/plain" id="kod">
 // Semua ukuran dalaman ialah meter, y ke bawah. DXF membalikkan y.
@@ -729,7 +738,7 @@ const COL={ASAL:'#fff',EXT:'#ff4b42',LABEL:'#e8edf0',DIMENSI:'#e8edf0'};
 // view: titik dunia di penjuru kiri atas dan skala (piksel semeter). Hanya berubah bila pengguna zoom, gerakkan, atau tekan Nampak semua.
 let view=null;
 function fitView() {
-  const pg=sheet(), i=all?pg:[...S.items.filter(b=>b.floor===floor),...pg.filter(o=>o.f===floor).map(o=>({...o,x:o.x-o.dx}))], b=i.length?i:[{x:0,y:0,w:8,h:8}], W=(plan.clientWidth||1)-(tour?.r||0), H=(plan.clientHeight||1)-(tour?.b||46), M=.4;
+  const pg=sheet(), i=all?pg:[...(S.latar||[]).filter(l=>l[0]===floor).map(([,a,b,c,d])=>({x:Math.min(a,c),y:Math.min(b,d),w:Math.abs(a-c),h:Math.abs(b-d)})),...S.items.filter(b=>b.floor===floor),...pg.filter(o=>o.f===floor).map(o=>({...o,x:o.x-o.dx}))], b=i.length?i:[{x:0,y:0,w:8,h:8}], W=(plan.clientWidth||1)-(tour?.r||0), H=(plan.clientHeight||1)-(tour?.b||46), M=.4;
   const x=Math.min(...b.map(i=>i.x))-M, y=Math.min(...b.map(i=>i.y))-M, w=Math.max(...b.map(i=>i.x+i.w))+M-x, h=Math.max(...b.map(i=>i.y+i.h))+M-y, k=Math.min(W/w,H/h);
   view={x:x-(W/k-w)/2,y:y-(H/k-h)/2,k,auto:true};
 }
@@ -743,6 +752,7 @@ function draw(fit=false) {
   if (fit||!view) fitView();
   $('fit').hidden=view.auto;
   plan.setAttribute('viewBox',[view.x,view.y,plan.clientWidth/view.k,plan.clientHeight/view.k].join(' '));
+  if (S.latar&&!all) el('path',{d:S.latar.filter(l=>l[0]===floor).map(([,a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join(''),fill:'none',stroke:'#4f9fd0','stroke-width':1.2,'vector-effect':'non-scaling-stroke'}); $('dwgLatar').hidden=!S.latar||all;
   for (const g of pages) for (const o of g.sh) {
     const s=!g.dx?o:o.p?{...o,p:o.p.map(([x,y])=>[x+g.dx,y])}:{...o,x:o.x+g.dx};
     const c=COL[s.layer], st={stroke:c,fill:'none','stroke-width':1.4,'vector-effect':'non-scaling-stroke',...(s.door?{'stroke-dasharray':'4 3'}:{})};
@@ -755,7 +765,7 @@ function draw(fit=false) {
       el('path',{...st,d:`M${P(s.a)}A${s.r} ${s.r} 0 0 0 ${P(s.b)}`}) }
     else el(s.t==='poly'?'polygon':'polyline',{...st,points:s.p.map(p=>p.join()).join(' '),...(s.dash?{'stroke-dasharray':'8 5'}:{})});
   }
-  if (!items.length && !(all&&pages.length)) el('text',{x:4,y:4,fill:'#e8edf0','font-size':.4,'text-anchor':'middle'},'Tekan Kotak untuk mula');
+  if (!items.length && !S.latar && !(all&&pages.length)) el('text',{x:4,y:4,fill:'#e8edf0','font-size':.4,'text-anchor':'middle'},'Tekan Kotak untuk mula');
   const order=[...items].sort((a,b)=>(a.kind!=='bilik')-(b.kind!=='bilik') || b.w*b.h-a.w*a.h);
   const mates=sel&&items.includes(sel)?piece(sel):[]; // bahagian lain dalam bentuk yang sama
   for (const b of order) {
@@ -1538,7 +1548,7 @@ const toNo=v=>/^\d+$/.test(v.trim())&&goodNo(+v)?+v:0; // nama block nombor saha
 // Kira sesuatu pada pelan lain tanpa mengubah pelan di skrin. Semua block dalam meter.
 function withPlan(d,fn) { const keep=S; S=norm(clone(d)); S.unit='m'; try { return fn() } finally { S=keep } }
 const sig=d=>JSON.stringify([d.floors,d.items,d.kira||0]);
-const plain=d=>{ const c=clone(d); delete c.edit; return c };
+const plain=d=>{ const c=clone(d); delete c.edit; delete c.latar; return c };
 const editItem=(l=getList())=>S.edit&&l.items.find(i=>i.id===S.edit);
 const hasRoom=d=>d.items.some(i=>i.kind==='bilik'), hasExt=d=>d.items.some(i=>i.type==='ext');
 const extOf=d=>withPlan(d,()=>{ let a=0; for (let f=0;f<S.floors;f++) a+=jumlahExt(f); return a });
@@ -1701,7 +1711,7 @@ function thumb(d) {
 }
 function tplUI(T) {
   const L=$('tplList'), mk=(p,tag,o)=>p.appendChild(Object.assign(document.createElement(tag),o)); L.replaceChildren();
-  if (!T.length) mk(L,'div',{className:'empty',textContent:'Belum ada template. Lukis satu rumah, kemudian tekan Simpan rumah ini.'});
+  if (!T.length) mk(L,'div',{className:'empty',textContent:'Belum ada template. Seret fail DWG ke sini, atau lukis satu rumah dan tekan Simpan rumah ini.'});
   for (const t of T) { const now=t.name===S.tpl, r=mk(L,'div',{className:'tp'+(now?' now':'')}), again=()=>tplUI(getTpl());
     if (tplAsk===t.name) { mk(r,'span',{className:'q',textContent:`Buang ${t.name}?`}); mk(r,'button',{className:'no',textContent:'Batal',onclick:()=>{ tplAsk=null; again() }}).focus(); mk(r,'button',{className:'yes',textContent:'Buang',onclick:()=>{ popTo(''); delTpl(t.name) }}); continue }
     const u=mk(r,'button',{className:'use',onclick:()=>{ popTo(''); if (!now) useTpl(t.name) }}); u.append(thumb(t.d)); const n=mk(u,'span',{textContent:t.name}); mk(n,'small',{textContent:now?'✓ Sedang dipakai':'Tekan untuk pakai'});
@@ -1742,7 +1752,7 @@ $('qClear').onclick=()=>{ sheetTo(''); resetTpl() }; $('qAdd').onclick=()=>addHo
 $('find').oninput=()=>batchUI();
 $('tplSave').onclick=()=>{ popTo(''); saveTpl() }; $('tplLoad').onclick=()=>{ popTo(''); $('tplFile').click() };
 $('lstSave').onclick=saveList;
-$('tplFile').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if (f.length) loadTpl(f) };
+$('tplFile').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if (f.length) terimaFail(f) };
 $('lstDxf').onclick=saveAll; $('lstClear').onclick=clearList;
 $('nextNo').onchange=e=>{ const v=toNo(e.target.value), l=getList();
   if (!v||l.items.some(i=>i.no===v)) toast(v?`Nombor ${v} dah ada dalam senarai.`:'Nombor block mesti nombor bulat, contohnya 51.','Tutup',()=>{}); else { l.next=v; setList(l) } batchUI(true) };
@@ -1783,7 +1793,7 @@ const mOpen=()=>document.body.classList.contains('menu'), mAt=()=>mOpen()&&inner
 const TOUR_LIST=[
   {bt:true,t:'Simpan sebagai template',x:()=>tOpen()?'Tekan Simpan rumah ini, pilih Simpan rumah asal, dan beri nama.':'Rumah jenis ini akan dipakai lagi? Tekan nama template di atas.',go:()=>{ sel=null; all=false; floor=0 },at:()=>tOpen()?$('tplSave'):$('tplBtn'),ok:()=>getTpl().length>0&&!$('ask').open,
     show:()=>{ setTpl([{name:'Teres latihan',d:withPlan(plain(S),()=>{ stripExt(); return clone(S) })}]); S.tpl='Teres latihan' }},
-  {bt:true,t:'Tukar template',x:()=>tOpen()?'Semua template ada di sini. Tekan nama untuk pakai, ✕ untuk buang. Kongsi keluarkan fail untuk folder kongsi, dan orang lain tekan Muat dari fail.':'Nama di atas ialah template yang sedang dipakai. Tekan untuk buka list template.',go:bOff,at:()=>tOpen()?$('tplPop'):$('tplBtn'),wait:()=>!tOpen(),lock:true,show:()=>popTo('tpl')},
+  {bt:true,t:'Tukar template',x:()=>tOpen()?'Semua template ada di sini. Tekan nama untuk pakai, ✕ untuk buang. Kongsi keluarkan fail untuk folder kongsi, dan orang lain tekan Muat DWG atau fail.':'Nama di atas ialah template yang sedang dipakai. Tekan untuk buka list template.',go:bOff,at:()=>tOpen()?$('tplPop'):$('tplBtn'),wait:()=>!tOpen(),lock:true,show:()=>popTo('tpl')},
   {bt:true,t:'Nombor block',x:()=>bText('Taip nombor block yang pertama, contohnya 51, dan tekan Enter. Selepas ini nombor naik sendiri. Semak dulu nombor terakhir dalam fail gudang.'),go:bGo,at:()=>bAt($('nextNo').parentElement),ok:()=>getList().next>1,show:()=>setList({...getList(),next:51})},
   {bt:true,t:'Masuk senarai',x:()=>'Rumah ini dah siap. Tekan Masuk senarai.',go:bOff,at:()=>$('qAdd'),ok:()=>getList().items.length>0,show:()=>addHouse(false)},
   {bt:true,t:'Reset',x:()=>'Rumah tadi kekal di skrin. Kalau rumah seterusnya hampir sama, ubah sikit sahaja. Kalau lain, tekan Reset. Ext hilang, dan bilik asal yang dah dibuang pun kembali.',go:bOff,at:()=>$('qClear'),ok:()=>!hasExt(S),show:resetTpl},
@@ -1877,6 +1887,415 @@ $('tourShow').onclick=()=>{ if (!tour.win) { TOUR[tour.i].show(); render(TOUR[to
 $('tourSkip').onclick=endTour; $('tourBtn').onclick=()=>startTour(); $('tourBtn2').onclick=()=>startTour(true);
 let tourW=innerWidth;
 addEventListener('resize',()=>requestAnimationFrame(()=>{ if (tour&&innerWidth!==tourW) showStep(tour.i); tourW=innerWidth })); // papan kekunci fon tidak mengulang langkah
+
+// Baca DWG (AutoCAD 2018 ke atas, AC1032) dan DXF dalam browser. Baca sahaja; fail asal tidak disentuh.
+// Pembaca DWG dipindahkan daripada MPJ Merger 3.1.4 (mpjm/dwg.py). Tiada internet atau pustaka luar.
+const DWG=(()=>{
+const WANTED={1:'TEXT',2:'ATTRIB',7:'INSERT',8:'MINSERT',15:'POLYLINE',16:'POLYLINE',19:'LINE',35:'ELLIPSE',36:'SPLINE',44:'MTEXT',47:'MLINE',49:'BLOCK',51:'LAYER',57:'LTYPE',77:'LWPOLYLINE'};
+const TABLES=new Set(['BLOCK','LAYER','LTYPE']), LIMIT=1e6, FLAT=[0,0,1];
+const bad=t=>{ throw Error(t) };
+
+function unpack(d,size) { // mampatan LZ77 DWG 2004 ke atas
+  const out=new Uint8Array(size+65536); let n=0, i=0;
+  const long=()=>{ let t=0; while (d[i]===0) { t+=255; i++ } if (i>=d.length) bad('mampatan'); return t+d[i++] };
+  const literal=()=>{ const f=d[i]; if (f===undefined||f&0xF0) return 0; i++; return f?f+3:15+long()+3 };
+  const two=()=>{ const a=d[i], b=d[i+1]; i+=2; return [a>>2|b<<6,a&3] };
+  const copy=c=>{ if (n+c>out.length||i+c>d.length) bad('mampatan'); out.set(d.subarray(i,i+c),n); n+=c; i+=c };
+  copy(literal());
+  while (i<d.length&&n<size) {
+    const c=d[i++]; let len, back, cnt; if (c===0x11) break;
+    if (c>=0x40) { len=(c>>4)-1; back=d[i]<<2|c>>2&3; cnt=c&3; i++ }
+    else if (c>0x20) { len=c-0x1E; [back,cnt]=two() }
+    else if (c===0x20) { len=long()+0x21; [back,cnt]=two() }
+    else if (c>=0x10) { len=c>0x11?(c&15)+2:long()+9; [back,cnt]=two(); back+=0x3FFF }
+    else bad('kod mampatan');
+    const s=n-back-1; if (s<0||n+len>out.length) bad('rujukan mampatan');
+    for (let k=0;k<len;k++) out[n++]=out[s+k];
+    copy(cnt||literal());
+  }
+  return out.slice(0,n);
+}
+function sections(d,wanted) {
+  const V=new DataView(d.buffer,d.byteOffset,d.byteLength), head=d.slice(0x80,0xEC); let seed=1;
+  for (let k=0;k<head.length;k++) { seed=(Math.imul(seed,0x343FD)+0x269EC3)>>>0; head[k]^=seed>>>16&255 }
+  const H=new DataView(head.buffer), ascii=(b,a,n)=>{ let s=''; for (let k=a;k<a+n&&b[k];k++) s+=String.fromCharCode(b[k]); return s };
+  if (ascii(head,0,11)!=='AcFssFcAJMB') bad('pengepala');
+  const page=at=>{ const kind=V.getUint32(at,true); if (kind!==0x41630E3B&&kind!==0x4163003B) bad('peta halaman'); return unpack(d.subarray(at+20,at+20+V.getUint32(at+8,true)),V.getUint32(at+4,true)) };
+  const u64=(v,a)=>v.getUint32(a,true)+v.getUint32(a+4,true)*2**32, view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
+  const pages=new Map(), list=page(u64(H,0x54)+0x100), L=view(list); let address=0x100, i=0;
+  while (i+8<=list.length) { const no=L.getInt32(i,true), size=L.getUint32(i+4,true); i+=8; if (no<0) i+=16; else pages.set(no,address); address+=size }
+  const info=page(pages.get(H.getUint32(0x5C,true))), I=view(info), found={}; i=20;
+  for (let n=I.getUint32(0,true);n--;) {
+    const size=u64(I,i), count=I.getUint32(i+8,true), ps=I.getUint32(i+12,true), packed=I.getUint32(i+20,true), enc=I.getUint32(i+28,true), name=ascii(info,i+32,64); i+=96;
+    if (!wanted.includes(name)) { i+=16*count; continue }
+    if (enc===1) bad('DWG berkata laluan');
+    const buf=new Uint8Array(size+ps);
+    for (let c=0;c<count;c++) { const no=I.getUint32(i,true), off=u64(I,i+8); i+=16; const at=pages.get(no), len=(V.getUint32(at+8,true)^0x4164536B^at)>>>0, raw=d.subarray(at+32,at+32+len), part=packed===2?unpack(raw,ps):raw; buf.set(part.subarray(0,Math.max(0,buf.length-off)),off) }
+    found[name]=buf.subarray(0,size);
+  }
+  return wanted.map(w=>found[w]||bad(w));
+}
+const tmp=new DataView(new ArrayBuffer(8));
+class Bits {
+  constructor(d,at=0) { this.d=d; this.at=at }
+  bits(n) { if (this.at<0||this.at+n>this.d.length*8) bad('tamat awal'); let v=0; while (n--) { v=v*2+(this.d[this.at>>3]>>7-(this.at&7)&1); this.at++ } return v }
+  raw(n) { const s=this.at&7, o=new Uint8Array(n); if (this.at<0||this.at+8*n>this.d.length*8) bad('tamat awal'); let p=this.at>>3; for (let k=0;k<n;k++,p++) o[k]=s?this.d[p]<<s|this.d[p+1]>>8-s:this.d[p]; this.at+=8*n; return o }
+  whole(n) { const r=this.raw(n); let v=0; for (let k=n;k--;) v=v*256+r[k]; return v }
+  double() { this.raw(8).forEach((b,k)=>tmp.setUint8(k,b)); return tmp.getFloat64(0,true) }
+  short() { const c=this.bits(2); return c===0?this.whole(2):c===1?this.whole(1):c===2?0:256 }
+  long() { const c=this.bits(2); if (c===3) bad('nombor'); return c===0?this.whole(4):c===1?this.whole(1):0 }
+  count() { const v=this.long(); if (v>LIMIT) bad('bilangan'); return v }
+  real() { const c=this.bits(2); if (c===3) bad('nombor perpuluhan'); return c===0?this.double():c===1?1:0 }
+  near(v) { const c=this.bits(2); if (c===0) return v; if (c===3) return this.double(); tmp.setFloat64(0,v,true); if (c===2) this.raw(2).forEach((b,k)=>tmp.setUint8(4+k,b)); const keep=[...Array(4)].map((_,k)=>tmp.getUint8(4+k)); const r=this.raw(4); r.forEach((b,k)=>tmp.setUint8(k,b)); keep.forEach((b,k)=>tmp.setUint8(4+k,b)); return tmp.getFloat64(0,true) }
+  point() { return [this.real(),this.real(),this.real()] }
+  normal() { return this.bits(1)?FLAT:this.point() }
+  link(own=0) { const c=this.bits(4), n=this.bits(4); let v=0; for (const b of this.raw(n)) v=v*256+b; return c===6?own+1:c===8?own-1:c===10?own+v:c===12?own-v:v }
+  text() { const r=this.raw(2*this.short()); let s=''; for (let k=0;k<r.length;k+=2) s+=String.fromCharCode(r[k]|r[k+1]<<8); return s }
+}
+function locations(d) {
+  let i=0; const packed=signed=>{ let v=0, m=1; for (;;) { const b=d[i++]; if (b===undefined) bad('peta objek'); if (b&128) { v+=(b&127)*m; m*=128 } else if (signed) { v+=(b&63)*m; return b&64?-v:v } else return v+b*m } };
+  const found=new Map();
+  while (i+2<=d.length) { const at=i, size=d[i]<<8|d[i+1]; if (size<=2) break; i+=2; let h=0, p=0; while (i<at+size) { h+=packed(false); p+=packed(true); found.set(h,p) } i=at+size+2 }
+  return found;
+}
+function tableColor(b) { b.short(); const v=b.long(); b.whole(1); const k=Math.floor(v/2**24); return k===0xC2?['rgb',v%2**24]:['aci',k===0xC0?256:k===0xC1?0:v&255] }
+function table(o,b,l,text) {
+  const re=b.count(), bare=b.bits(1); b.bits(1); o.name=text(); b.short(); for (let n=1+re+(bare?0:1);n--;) l.link(o.h);
+  if (o.kind==='BLOCK') { b.bits(2); o.xref=!!b.bits(2); b.bits(1); const n=o.xref?0:b.count(); o.base=b.point(); l.link(o.h); l.link(o.h); o.children=[]; for (let k=0;k<n;k++) o.children.push(l.link(o.h)) }
+  else if (o.kind==='LAYER') { b.short(); o.color=tableColor(b); for (let k=0;k<3;k++) l.link(o.h); o.linetype=l.link(o.h) }
+  else { text(); b.real(); b.whole(1); o.dashes=b.whole(1) }
+}
+function entity(o,b,l,text) {
+  if (b.bits(1)) b.at+=8*b.whole(b.bits(3));
+  const space=b.bits(2), re=b.count(), bare=b.bits(1); b.bits(1); const c=b.short(); o.color=['aci',c&511];
+  if (c&0x8000) o.color=['rgb',b.long()%2**24]; if (c&0x2000) b.long(); if (c&0x4000) l.link(o.h);
+  b.real(); o.ltRule=b.bits(2); const plot=b.bits(2), mat=b.bits(2); b.whole(1); b.bits(3); o.hidden=!!(b.short()&1); b.whole(1);
+  o.model=space===2; o.owner=space===0?l.link(o.h):null; for (let n=re+(bare?0:1);n--;) l.link(o.h);
+  o.layer=l.link(o.h); o.linetype=o.ltRule===3?l.link(o.h):null; for (const f of [mat,plot]) if (f===3) l.link(o.h);
+  if (o.kind==='LINE') { const flat=b.bits(1), x1=b.double(), x2=b.near(x1), y1=b.double(), y2=b.near(y1); if (!flat) b.near(b.double()); o.points=[[x1,y1],[x2,y2]] }
+  else if (o.kind==='LWPOLYLINE') {
+    const f=b.short(); for (const k of [4,8,2]) if (f&k) b.real(); o.normal=f&1?b.point():FLAT; const n=b.count(), [curves]=[16,1024,32].map(k=>f&k?b.count():0);
+    let x=b.double(), y=b.double(); o.points=[[x,y]]; for (let k=1;k<n;k++) { x=b.near(x); y=b.near(y); o.points.push([x,y]) }
+    o.curves=[]; for (let k=0;k<curves;k++) o.curves.push(b.real()); o.closed=!!(f&512);
+  } else if (o.kind==='INSERT'||o.kind==='MINSERT') {
+    o.at=b.point(); const c=b.bits(2), x=c===1||c===3?1:b.double(); o.scale=c>1?[x,x]:[x,b.near(x)]; if (c<2) b.near(x);
+    o.angle=b.real(); o.normal=b.point(); if (b.bits(1)) b.count(); o.block=l.link(o.h);
+  } else if (o.kind==='TEXT'||o.kind==='ATTRIB') { const f=b.whole(1); if (!(f&1)) b.double(); o.at=[b.double(),b.double()]; if (!(f&2)) { b.near(o.at[0]); b.near(o.at[1]) } o.normal=b.normal(); o.text=text(); if (o.kind==='ATTRIB') o.tag=text() }
+  else if (o.kind==='MTEXT') { o.at=b.point().slice(0,2); o.normal=b.point(); o.text=text() }
+}
+function object(D,at,h) {
+  const u16=p=>D[p]|D[p+1]<<8; let size=u16(at); at+=2; if (size&0x8000) { size=(size&0x7FFF)+u16(at)*32768; at+=2 }
+  let links=0, m=1; for (;;) { const b=D[at++]; links+=(b&127)*m; m*=128; if (!(b&128)) break }
+  const d=D.subarray(at,at+size), b=new Bits(d), end=size*8-links, o={h}; let broken=null;
+  const c=b.bits(2), no=c===0?b.whole(1):c===1?b.whole(1)+0x1F0:b.whole(2); o.kind=WANTED[no]; if (!o.kind) return null;
+  try {
+    let words=null; if (new Bits(d,end-1).bits(1)) { let s=end-17, n=new Bits(d,s).whole(2); if (n&0x8000) { s-=16; n=(n&0x7FFF)+new Bits(d,s).whole(2)*32768 } words=new Bits(d,s-n) }
+    if (b.link()!==h) bad('nombor objek'); for (let x;x=b.short();) { b.link(); b.at+=8*x }
+    (TABLES.has(o.kind)?table:entity)(o,b,new Bits(d,end),()=>words?words.text():'');
+  } catch (e) { broken=e } if (broken) o.broken=true; return o;
+}
+function readDwg(d) {
+  let handles, objects; const items=new Map(); let broken=0;
+  try { [handles,objects]=sections(d,['AcDb:Handles','AcDb:AcDbObjects']);
+    for (const [h,at] of locations(handles)) { let o; try { o=object(objects,at,h) } catch { broken++; continue } if (!o) continue; if (o.broken) broken++; else items.set(h,o) }
+  } catch (e) { throw Error(/kata laluan/.test(e.message)?'DWG ini ada kata laluan.':'DWG ini tak dapat dibaca. Buka dalam AutoCAD, taip AUDIT, simpan semula, kemudian cuba lagi.') }
+  return {items,broken,unit:0};
+}
+
+// ---------- DXF ----------
+function readDxf(text) {
+  const L=text.split(/\r\n|\n|\r/), P=[]; for (let i=0;i+1<L.length;i+=2) P.push([parseInt(L[i]),L[i+1]]);
+  const items=new Map(), names={LAYER:{},LTYPE:{},BLOCK:{}}; let id=1, sec='', block=null, poly=null, unit=0, ins=null; const add=o=>{ o.h=id++; items.set(o.h,o); return o.h };
+  const need=(k,n)=>{ const u=n.toUpperCase(); if (!names[k][u]) { const o=k==='BLOCK'?{kind:k,name:n,base:[0,0,0],children:[]}:k==='LAYER'?{kind:k,name:n,color:['aci',7],linetype:null}:{kind:k,name:n,dashes:0}; add(o); names[k][u]=o } return names[k][u] };
+  const esc=s=>s.replace(/\\U\+([0-9A-F]{4})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+  for (let i=0;i<P.length;) {
+    if (P[i][0]!==0) { if (P[i][0]===9&&P[i][1].trim()==='$INSUNITS') unit=+P[i+1]?.[1]; i++; continue }
+    const type=P[i][1].trim(), g=[]; i++; while (i<P.length&&P[i][0]!==0) { if (P[i][0]===9&&P[i][1].trim()==='$INSUNITS') unit=+P[i+1]?.[1]; g.push(P[i++]) }
+    const all=c=>g.filter(p=>p[0]===c).map(p=>p[1]), s=(c,d='')=>(all(c)[0]??d).trim(), n=(c,d=0)=>{ const v=parseFloat(all(c)[0]); return Number.isFinite(v)?v:d };
+    if (type==='SECTION') { sec=s(2); continue } if (type==='ENDSEC') { sec=''; continue }
+    if (sec==='TABLES') { if (type==='LAYER') { const o=need('LAYER',s(2)); o.color=['aci',Math.abs(n(62,7))]; if (all(420).length) o.color=['rgb',n(420)]; if (s(6)) o.linetype=need('LTYPE',s(6)).h } else if (type==='LTYPE') need('LTYPE',s(2)).dashes=n(73); continue }
+    if (sec!=='BLOCKS'&&sec!=='ENTITIES') continue;
+    if (type==='BLOCK') { block=need('BLOCK',s(2)); block.base=[n(10),n(20),0]; block.xref=!!(n(70)&4); continue } if (type==='ENDBLK') { block=null; continue }
+    if (type==='VERTEX') { if (poly) { poly.points.push([n(10),n(20)]); poly.curves.push(n(42)) } continue } if (type==='SEQEND') { poly=null; continue }
+    const o={kind:type,model:!block&&n(67)!==1,hidden:n(60)===1,color:all(420).length?['rgb',n(420)]:['aci',n(62,256)],layer:need('LAYER',s(8,'0')).h,ltRule:0,normal:[n(210),n(220),n(230,1)]};
+    const lt=s(6).toUpperCase(); if (lt&&lt!=='BYLAYER') { if (lt==='BYBLOCK') o.ltRule=1; else { o.ltRule=3; o.linetype=need('LTYPE',s(6)).h } }
+    if (type==='LINE') o.points=[[n(10),n(20)],[n(11),n(21)]];
+    else if (type==='LWPOLYLINE') { o.points=[]; o.curves=[]; for (const [c,v] of g) if (c===10) { o.points.push([+v,0]); o.curves.push(0) } else if (c===20) o.points.at(-1)[1]=+v; else if (c===42) o.curves[o.curves.length-1]=+v; o.closed=!!(n(70)&1) }
+    else if (type==='POLYLINE') { o.kind='LWPOLYLINE'; o.points=[]; o.curves=[]; o.closed=!!(n(70)&1); poly=o }
+    else if (type==='INSERT') { o.at=[n(10),n(20),0]; o.scale=[n(41,1),n(42,1)]; o.angle=n(50)*Math.PI/180; o.block=need('BLOCK',s(2)).h; ins=o }
+    else if (type==='TEXT'||type==='MTEXT'||type==='ATTRIB') { o.at=all(11).length&&type!=='MTEXT'&&(n(72)||n(73))?[n(11),n(21)]:[n(10),n(20)]; o.text=esc(all(3).join('')+s(1)); if (type==='ATTRIB') { o.tag=s(2); o.owner=ins?.h } }
+    else if (!['ELLIPSE','SPLINE','MLINE'].includes(type)) continue;
+    add(o); if (block) block.children.push(o.h);
+  }
+  return {items,broken:0,unit};
+}
+function read(bytes) {
+  const d=new Uint8Array(bytes), head=String.fromCharCode(...d.subarray(0,6));
+  if (head==='AC1032') return readDwg(d);
+  if (/^AC\d{4}$/.test(head)) throw Error('DWG ini versi lama. Dalam AutoCAD, pilih Save As, AutoCAD 2018 Drawing, kemudian seret semula.');
+  if (/^AutoCA/.test(head)) throw Error('DXF binari tak disokong. Simpan sebagai DWG 2018.');
+  const t=new TextDecoder().decode(d); if (!/^\s*(0|999)\s*[\r\n]/.test(t)||!/\bSECTION\b/.test(t)) throw Error('Ini bukan fail DWG atau DXF.');
+  return readDxf(t);
+}
+
+// ---------- Ratakan block dalam block ----------
+const apply=(m,p)=>[m[0]*p[0]+m[1]*p[1]+m[2],m[3]*p[0]+m[4]*p[1]+m[5]], HERE=[1,0,0,0,1,0];
+const join=(a,b)=>[a[0]*b[0]+a[1]*b[3],a[0]*b[1]+a[1]*b[4],a[0]*b[2]+a[1]*b[5]+a[2],a[3]*b[0]+a[4]*b[3],a[3]*b[1]+a[4]*b[4],a[3]*b[2]+a[4]*b[5]+a[5]];
+const facing=n=>!n?1:Math.hypot(n[0],n[1])>1e-6?0:n[2]>0?1:-1;
+const WARNA={1:'merah',2:'kuning',3:'hijau',4:'cyan',5:'biru',6:'magenta',8:'kelabu',9:'kelabu'};
+// Pulangkan [{name, block, segs:[{a,b,c,dash}], texts:[{s,at}]}]. Setiap block dalam lukisan ialah satu kumpulan; garisan terus ialah satu kumpulan.
+function groups({items}) {
+  const kids=new Map(); for (const o of items.values()) if (o.kind==='ATTRIB'&&o.owner) kids.set(o.owner,[...(kids.get(o.owner)||[]),o]);
+  const layer=(o,up)=>{ const l=items.get(o.layer); return up.length&&l?.name==='0'?layer(up[0],up.slice(1)):l };
+  const color=(o,up)=>{ let [k,v]=o.color; if (k==='aci'&&v===0) return up.length?color(up[0],up.slice(1)):'putih'; if (k==='aci'&&v===256) [k,v]=layer(o,up)?.color||['aci',7];
+    if (k==='rgb') return v===0||v===0xFFFFFF?'putih':v===0xFF0000?'merah':'#'+v.toString(16).padStart(6,'0'); return v===7||v===255?'putih':WARNA[v]||'warna '+v };
+  const dash=(o,up)=>{ if (o.ltRule===2||o.ltRule===1&&!up.length) return false; if (o.ltRule===1) return dash(up[0],up.slice(1)); const t=items.get(o.ltRule===3?o.linetype:layer(o,up)?.linetype); return !!t&&(t.name.toUpperCase()==='BYBLOCK'?up.length>0&&dash(up[0],up.slice(1)):t.dashes>0) };
+  const add=(G,o,up,m,depth)=>{
+    if (o.hidden) return; const side=facing(o.normal), seg=(a,b,curve)=>{ G.segs.push({a:apply(m,a),b:apply(m,b),c:color(o,up),dash:dash(o,up)}); if (curve) G.curved++ };
+    if (o.kind==='LINE') seg(...o.points);
+    else if (o.kind==='LWPOLYLINE') { if (!side) { G.skip++; return } const p=o.points.map(([x,y])=>[x*side,y]); for (let i=0;i<p.length-(o.closed?0:1);i++) seg(p[i],p[(i+1)%p.length],o.curves[i]) }
+    else if (o.kind==='TEXT'||o.kind==='MTEXT'||o.kind==='ATTRIB') G.texts.push({s:o.text,at:apply(m,[o.at[0]*(side||1),o.at[1]])});
+    else if (o.kind==='INSERT') { const B=items.get(o.block); if (!B?.children||B.xref||!side||depth>60) { G.skip++; return }
+      const [sx,sy]=o.scale, co=Math.cos(o.angle), si=Math.sin(o.angle), [bx,by]=B.base, t=join(m,[side*co*sx,-side*si*sy,side*(o.at[0]-co*sx*bx+si*sy*by),si*sx,co*sy,o.at[1]-si*sx*bx-co*sy*by]);
+      for (const a of kids.get(o.h)||[]) add(G,a,up,m,depth+1);
+      for (const h of B.children) { const c=items.get(h); if (c) add(G,c,[o,...up],t,depth+1) } }
+    else G.skip++;
+  };
+  const mk=(name,block)=>({name,block,segs:[],texts:[],curved:0,skip:0}), loose=mk('',false), out=[], seen=new Set();
+  for (const o of items.values()) if (o.model&&o.kind!=='ATTRIB') {
+    if (o.kind!=='INSERT') { add(loose,o,[],HERE,0); continue }
+    const n=items.get(o.block)?.name||''; if (seen.has(o.block)&&!/^\*U/i.test(n)) { const g=mk(n,true); g.ulang=true; add(g,o,[],HERE,0); out.push(g); continue } seen.add(o.block); const g=mk(n,true); add(g,o,[],HERE,0); out.push(g) }
+  return {loose,blocks:out};
+}
+return {read,groups,unpack,Bits,entity};
+})();
+
+// Tukar garisan lukisan kepada kotak XpressCAD. Semuanya berdasarkan bentuk; nama layer, nama block dan tulisan hanya membantu.
+const KESAN=(()=>{
+const TOL=.02, PINTU=1.05, NIPIS=.3; // meter: titik yang dianggap sama; celah yang ditutup sebagai pintu; ruang lebih nipis daripada ini ialah tebal dinding atau anak tangga
+const len=s=>Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);
+const box=segs=>{ let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0; for (const s of segs) for (const [x,y] of [s.a,s.b]) { x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y) } return {x0,y0,x1,y1,w:x1-x0,h:y1-y0} };
+// Dinding rumah 1 hingga 15 m. Kalau kebanyakan garisan panjangnya ratusan, lukisan itu dalam mm.
+function unit(segs) { const l=segs.map(len).filter(v=>v>0).sort((a,b)=>a-b), t=l.reduce((a,v)=>a+v,0); let n=0; for (const v of l) if ((n+=v)>=t/2) return v>150?.001:1; return 1 }
+
+// Garisan yang berdekatan (kira-kira 1 m) ialah satu pelan.
+function clusters(segs) {
+  const cells=new Map(), up=segs.map((_,i)=>i), root=i=>{ while (up[i]!==i) i=up[i]=up[up[i]]; return i };
+  segs.forEach((s,i)=>{ const n=Math.min(5000,Math.floor(Math.max(Math.abs(s.b[0]-s.a[0]),Math.abs(s.b[1]-s.a[1]))*1.01)+1);
+    for (let k=0;k<=n;k++) { const c=Math.floor(s.a[0]+(s.b[0]-s.a[0])*k/n)+','+Math.floor(s.a[1]+(s.b[1]-s.a[1])*k/n); if (cells.has(c)) up[root(i)]=root(cells.get(c)); else cells.set(c,i) } });
+  for (const [c,i] of cells) { const [x,y]=c.split(',').map(Number); for (const [u,v] of [[1,0],[0,1],[1,1],[1,-1]]) { const j=cells.get((x+u)+','+(y+v)); if (j!==undefined) up[root(i)]=root(j) } }
+  const m=new Map(); segs.forEach((s,i)=>{ const r=root(i); m.set(r,[...(m.get(r)||[]),s]) }); return [...m.values()];
+}
+function snapper(v) { // nilai yang hampir sama jadi satu
+  const s=[...v].sort((a,b)=>a-b), g=[]; for (const x of s) { const l=g.at(-1); if (l&&x-l[0]<=TOL) l.push(x); else g.push([x]) }
+  const at=g.map(l=>l[l.length>>1]); return {at,i:x=>{ let a=0,b=at.length-1; while (a<b) { const m=a+b>>1; if ((at[m]+at[m+1])/2<x) a=m+1; else b=m } return a }};
+}
+const MAIN=/KEDIAMAN|RUMAH UTAMA|RUANG UTAMA|BANGUNAN UTAMA|RUMAH ASAL|BANGUNAN ASAL|MAIN (BUILDING|HOUSE|FLOOR)|\bMFA\b/, LUAR=/PORCH|CAR ?PORT|YARD|\bTERES?\b|TERRACE|BALCON|BALKON|ANJUNG|SERAMBI|BERANDA|VERANDAH?|PATIO|AMPAIAN|DRYING|LAMAN|\bAFA\b|TEMPAT LETAK K/;
+const ATAS=/TINGKAT (ATAS|SATU)|(UPPER|FIRST|1ST) FLOOR|ARAS ATAS/, BAWAH=/TINGKAT BAWAH|(GROUND|LOWER) FLOOR|ARAS BAWAH/, NO=/\b(?:TINGKAT|ARAS|LEVEL)\s*(\d)\b/, DUA=/TINGKAT DUA|(SECOND|2ND) FLOOR/;
+const bersih=s=>s.replace(/\\P|\\~/g,'\n').replace(/\\S([^;^#\/]*)[\^#\/]([^;]*);/g,'$1$2').replace(/\\[A-Za-z][^\\;{}]*;|\\[LlOoKk]|[{}]/g,'').replace(/%%[a-z]/gi,'');
+const tingkat=t=>BAWAH.test(t)?0:ATAS.test(t)?1:DUA.test(t)?2:NO.test(t)?Math.max(0,+t.match(NO)[1]-(/LEVEL/.test(t)?1:0)):null;
+const angka=s=>{ const m=bersih(s).trim().replace(',','.').match(/^\(?\s*(?:LUAS|AREA)?\s*[:=]?\s*(\d{1,5}\.\d{1,4}|\d{1,5}(?=\s*(?:m|sq)))\s*(?:m2|m²|m\^2|m|sqm|sq\.?\s?m)?\.?\s*\)?$/i); return m?+m[1]:null };
+const gaya=s=>s.toLowerCase().replace(/(^|[\s\/(-])(\p{L})/gu,(_,a,b)=>a+b.toUpperCase());
+
+// Satu pelan (satu tingkat): {boxes, lines, w, h, notes}. y ke bawah, penjuru kiri atas = 0,0.
+function plan(segs,texts) {
+  // Pelan yang berpusing diluruskan ikut arah dinding yang paling panjang.
+  const turn=new Map(); for (const s of segs) { let a=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0])*180/Math.PI%90; if (a<0) a+=90; const k=Math.round(a*4)%360; turn.set(k,(turn.get(k)||0)+len(s)) }
+  const lurus=(turn.get(0)||0), [k,v]=[...turn].reduce((m,e)=>e[1]>m[1]?e:m,[0,0]); let rot=0;
+  if (k&&v>lurus*1.5) { let t=0,w=0; for (const s of segs) { let a=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0])*180/Math.PI%90; if (a<0) a+=90; if (Math.abs(a-k/4)<.3) { t+=a*len(s); w+=len(s) } } rot=t/w; if (rot>45) rot-=90 }
+  const c=Math.cos(-rot*Math.PI/180), q=Math.sin(-rot*Math.PI/180), R=([x,y])=>[x*c-y*q,x*q+y*c];
+  let L=segs.map(s=>({...s,a:R(s.a),b:R(s.b)})); const B0=box(L), M=([x,y])=>[x-B0.x0,B0.y1-y]; L=L.map(s=>({...s,a:M(s.a),b:M(s.b)}));
+  const W=texts.map(t=>({s:bersih(t.s),at:M(R(t.at))})), lines=L.map(s=>[...s.a,...s.b]), notes=[];
+  const out={boxes:[],lines,w:B0.w,h:B0.h,notes,rooms:[],area:0};
+
+  const H=[], V=[], D=[];
+  for (const s of L) { const l=len(s), dx=Math.abs(s.a[0]-s.b[0]), dy=Math.abs(s.a[1]-s.b[1]); if (l<.01) continue; if (dy<=Math.max(.012,l*.006)) H.push(s); else if (dx<=Math.max(.012,l*.006)) V.push(s); else if (l>.05) D.push(s) }
+  if (!H.length||!V.length) return out;
+  const pts=[...H,...V,...D].flatMap(s=>[s.a,s.b]), X=snapper([...pts.map(p=>p[0]),...V.map(s=>(s.a[0]+s.b[0])/2)]), Y=snapper([...pts.map(p=>p[1]),...H.map(s=>(s.a[1]+s.b[1])/2)]);
+  // Dinding sebagai selang [mula, tamat, putus-putus] pada setiap garis.
+  const rows=(list,p,P,S)=>{ const m=new Map(); for (const s of list) { const at=P.at[P.i((s.a[p]+s.b[p])/2)], a=S.at[S.i(Math.min(s.a[1-p],s.b[1-p]))], b=S.at[S.i(Math.max(s.a[1-p],s.b[1-p]))]; if (b>a) { if (!m.has(at)) m.set(at,[]); m.get(at).push([a,b,s.dash]) } } return m };
+  const hs=rows(H,1,Y,X), vs=rows(V,0,X,Y);
+  const gabung=l=>{ const o=[]; for (const [a,b] of [...l].sort((u,v)=>u[0]-v[0])) { const e=o.at(-1); if (e&&a<=e[1]+TOL) e[1]=Math.max(e[1],b); else o.push([a,b]) } return o };
+  const hw=new Map([...hs].map(([k,l])=>[k,gabung(l)])), vw=new Map([...vs].map(([k,l])=>[k,gabung(l)]));
+  const kena=(m,at,v)=>{ for (const [k,l] of m) if (Math.abs(k-at)<=TOL&&l.some(([a,b])=>v>=a-TOL&&v<=b+TOL)) return true; return false }; // ada dinding melintang di titik ini?
+  // Bukaan pintu: dua hujung dinding sebaris, atau hujung dinding yang menghadap dinding melintang.
+  const tambah=[], hujung=[];
+  for (const [m,x,hor] of [[hw,vw,true],[vw,hw,false]]) for (const [at,l] of m) {
+    for (let i=1;i<l.length;i++) { const g=l[i][0]-l[i-1][1]; if (g<=PINTU) { tambah.push([m,at,l[i-1][1],l[i][0]]); hujung.push([at,l[i-1][1],hor],[at,l[i][0],hor]) } }
+  }
+  const dekat=(x,y)=>hujung.some(([at,v,hor])=>Math.hypot((hor?v:at)-x,(hor?at:v)-y)<.12);
+  for (const [m,x,hor] of [[hw,vw,true],[vw,hw,false]]) for (const [at,l] of m) for (let i=0;i<l.length;i++) for (const d of [-1,1]) {
+    const [a,b]=l[i], e=d>0?b:a, f=d>0?a:b; if (kena(x,e,at)) continue; if (d>0?i+1<l.length&&l[i+1][0]-b<=PINTU:i&&a-l[i-1][1]<=PINTU) continue;
+    const L0=b-a, px=hor?[f,at]:[at,f]; if (L0>.45&&L0<1.25&&(kena(x,f,at)||dekat(...px))) continue; // daun pintu
+    let best=null; for (const [k,w] of x) { const g=(k-e)*d; if (g>TOL&&g<=PINTU&&w.some(([u,v])=>at>=u-TOL&&at<=v+TOL)&&(best===null||g<best)) best=g } if (best!==null) tambah.push([m,at,Math.min(e,e+d*best),Math.max(e,e+d*best)]);
+  }
+  for (const [m,at,a,b] of tambah) m.get(at).push([a,b]); for (const m of [hw,vw]) for (const [k,l] of m) m.set(k,gabung(l));
+
+  // Garisan condong: dua pepenjuru bersilang = void. Selain itu dinding condong, dipecah di simpang dan ditutup dengan petak kecil.
+  const sn=([x,y])=>[X.at[X.i(x)],Y.at[Y.i(y)]], lekat=([x,y])=>kena(hw,y,x)||kena(vw,x,y); let ds=D.map(s=>({a:sn(s.a),b:sn(s.b)}));
+  const petak=s=>({x:Math.min(s.a[0],s.b[0]),y:Math.min(s.a[1],s.b[1]),X:Math.max(s.a[0],s.b[0]),Y:Math.max(s.a[1],s.b[1]),naik:(s.b[0]-s.a[0])*(s.b[1]-s.a[1])>0}), voids=[];
+  ds=ds.filter((s,i)=>{ const p=petak(s), t=ds.find((u,j)=>{ if (i===j) return false; const r=petak(u); return r.naik!==p.naik&&['x','y','X','Y'].every(k=>Math.abs(r[k]-p[k])<.15) }); if (t) voids.push(p); return !t });
+  const titik=new Map(); for (const s of ds) for (const p of [s.a,s.b]) titik.set(p+'',(titik.get(p+'')||0)+1);
+  ds=ds.filter(s=>[s.a,s.b].every(p=>lekat(p)||titik.get(p+'')>1)&&s.a[0]!==s.b[0]&&s.a[1]!==s.b[1]);
+  const xs=new Set(), ys=new Set(), serong=[];
+  for (const s of ds) { const on=([x,y])=>{ const t=((x-s.a[0])*(s.b[0]-s.a[0])+(y-s.a[1])*(s.b[1]-s.a[1]))/((s.b[0]-s.a[0])**2+(s.b[1]-s.a[1])**2); return t>.01&&t<.99&&Math.hypot(s.a[0]+(s.b[0]-s.a[0])*t-x,s.a[1]+(s.b[1]-s.a[1])*t-y)<.04?t:null }, cut=[[0,s.a],[1,s.b]];
+    for (const [k,l] of hw) for (const [a,b] of l) for (const p of [[a,k],[b,k]]) { const t=on(p); if (t!==null) cut.push([t,p]) } for (const [k,l] of vw) for (const [a,b] of l) for (const p of [[k,a],[k,b]]) { const t=on(p); if (t!==null) cut.push([t,p]) }
+    cut.sort((a,b)=>a[0]-b[0]); for (let i=1;i<cut.length;i++) { const p=petak({a:cut[i-1][1],b:cut[i][1]}); if (p.X-p.x>.004&&p.Y-p.y>.004) serong.push(p) } }
+  for (const [k,l] of hw) { ys.add(k); for (const e of l) xs.add(e[0]).add(e[1]) } for (const [k,l] of vw) { xs.add(k); for (const e of l) ys.add(e[0]).add(e[1]) } for (const p of serong) { xs.add(p.x).add(p.X); ys.add(p.y).add(p.Y) }
+  const xa=[...xs].sort((a,b)=>a-b), ya=[...ys].sort((a,b)=>a-b), nx=xa.length-1, ny=ya.length-1; if (nx<1||ny<1) return out; if (nx*ny>400000) { notes.push('Lukisan ini terlalu padat untuk dikesan sendiri.'); return out }
+  const xi=new Map(xa.map((v,i)=>[v,i])), yi=new Map(ya.map((v,i)=>[v,i])), N=(nx+2)*(ny+2), id=(i,j)=>(j+1)*(nx+2)+i+1;
+  const atas=new Uint8Array(N), kiri=new Uint8Array(N), asliA=new Uint8Array(N), asliK=new Uint8Array(N); // dinding di atas dan di kiri setiap petak
+  for (const [k,l] of hw) for (const [a,b] of l) for (let i=xi.get(a);i<xi.get(b);i++) atas[id(i,yi.get(k))]=asliA[id(i,yi.get(k))]=1;
+  for (const [k,l] of vw) for (const [a,b] of l) for (let j=yi.get(a);j<yi.get(b);j++) kiri[id(xi.get(k),j)]=asliK[id(xi.get(k),j)]=1;
+  for (const p of serong) { for (let i=xi.get(p.x);i<xi.get(p.X);i++) atas[id(i,yi.get(p.y))]=atas[id(i,yi.get(p.Y))]=1; for (let j=yi.get(p.y);j<yi.get(p.Y);j++) kiri[id(xi.get(p.x),j)]=kiri[id(xi.get(p.X),j)]=1 }
+  const w=nx+2, lab=new Int32Array(N).fill(-1), nb=c=>{ const o=[], i=c%w, j=c/w|0; if (i>0) o.push([c-1,kiri[c]]); if (i<w-1) o.push([c+1,kiri[c+1]]); if (j>0) o.push([c-w,atas[c]]); if (j<ny+1) o.push([c+w,atas[c+w]]); return o };
+  let n=0; for (let s=0;s<N;s++) { if (lab[s]>=0) continue; const st=[s]; lab[s]=n; while (st.length) { const c=st.pop(); for (const [d,t] of nb(c)) if (!t&&lab[d]<0) { lab[d]=n; st.push(d) } } n++ } // 0 = luar
+  const cw=i=>xa[i+1]-xa[i], ch=j=>ya[j+1]-ya[j], each=f=>{ for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) f(id(i,j),i,j) };
+  const A=Array(n).fill(0), P=Array(n).fill(0); each((c,i,j)=>{ const l=lab[c]; A[l]+=cw(i)*ch(j); if (lab[c-1]!==l) P[l]+=ch(j); if (lab[c+1]!==l) P[l]+=ch(j); if (lab[c-w]!==l) P[l]+=cw(i); if (lab[c+w]!==l) P[l]+=cw(i) });
+  const nipis=new Set(); for (let l=1;l<n;l++) if (A[l]&&2*A[l]/P[l]<NIPIS) nipis.add(l);
+  // Petak dinding condong ikut ruang di sebelah dalamnya; segi tiga di sebelah luar dipotong kemudian.
+  const potong=[], condong=new Set(); let miring=0;
+  for (const p of serong) { const i0=xi.get(p.x), i1=xi.get(p.X)-1, j0=yi.get(p.y), j1=yi.get(p.Y)-1, im=i0+i1>>1, jm=j0+j1>>1, own=lab[id(i0,j0)];
+    const sisi={k:[id(i0,jm),id(i0-1,jm),asliK[id(i0,jm)]],n:[id(i1,jm),id(i1+1,jm),asliK[id(i1+1,jm)]],a:[id(im,j0),id(im,j0-1),asliA[id(im,j0)]],b:[id(im,j1),id(im,j1+1),asliA[id(im,j1+1)]]}, sudut=p.naik?['na','kb']:['ka','nb']; // segi tiga di kedua-dua belah garisan
+    const jiran=s=>[...s].map(k=>sisi[k]).filter(e=>!e[2]).map(e=>lab[e[1]]), luar=sudut.map(s=>{ const r=jiran(s); return r.length>0&&r.every(l=>l===0) }), bukan=s=>jiran(s).find(l=>l!==0&&!nipis.has(l));
+    for (const c of [own]) condong.add(c); if (luar[0]===luar[1]) { const t=bukan(sudut[0])??bukan(sudut[1]); if (luar[0]&&t===undefined) { const s=[...sudut[0]].every(k=>sisi[k][2])?1:0; potong.push({k:sudut[s],p,own}); } else if (!luar[0]) miring++; if (t!==undefined) for (let j=j0;j<=j1;j++) for (let i=i0;i<=i1;i++) lab[id(i,j)]=t; continue }
+    const s=luar[0]?0:1, t=bukan(sudut[1-s]); potong.push({k:sudut[s],p}); if (t!==undefined) for (let j=j0;j<=j1;j++) for (let i=i0;i<=i1;i++) lab[id(i,j)]=t; else nipis.delete(own) }
+  if (miring) notes.push('Ada garisan condong di dalam rumah yang tak diikut.');
+  // Tebal dinding dan anak tangga jadi sebahagian daripada ruang di sebelahnya.
+  for (let lagi=true;lagi;) { lagi=false; const baru=[]; each(c=>{ if (!nipis.has(lab[c])) return; for (const d of [c-1,c-w,c+1,c+w]) if (lab[d]>0&&!nipis.has(lab[d])) { baru.push([c,lab[d]]); break } }); for (const [c,l] of baru) { lab[c]=l; lagi=true } }
+  each(c=>{ if (nipis.has(lab[c])) lab[c]=0 });
+
+  const ruang=new Map(); each((c,i,j)=>{ const l=lab[c]; if (!l) return; if (!ruang.has(l)) ruang.set(l,{l,cells:new Set(),area:0,texts:[],luas:[]}); const r=ruang.get(l); r.cells.add(c); r.area+=cw(i)*ch(j) });
+  const sel=([x,y])=>{ let i=0,j=0; if (x<xa[0]||x>xa[nx]||y<ya[0]||y>ya[ny]) return -1; while (xa[i+1]<x) i++; while (ya[j+1]<y) j++; return id(i,j) };
+  const garis=(m,at,v)=>(m.get(at)||[]).filter(([a,b])=>v>a&&v<b);
+  for (const r of ruang.values()) { // garisan putus-putus di tepi luar = ruang terbuka
+    let putus=0,penuh=0; for (const c of r.cells) { const i=c%w-1, j=(c/w|0)-1, mx=(xa[i]+xa[i+1])/2, my=(ya[j]+ya[j+1])/2; for (const [d,m,at,v,z] of [[c-1,vs,xa[i],my,ch(j)],[c+1,vs,xa[i+1],my,ch(j)],[c-w,hs,ya[j],mx,cw(i)],[c+w,hs,ya[j+1],mx,cw(i)]]) { if (lab[d]>0) continue; const g=garis(m,at,v); if (g.length) g.some(e=>!e[2])?penuh+=z:putus+=z } } r.putus=putus>penuh&&putus>.5;
+  }
+  const lot=[]; for (const t of W) { const a=angka(t.s), c=sel(t.at), r=ruang.get(c<0?0:lab[c]); if (a!==null) { if (a>0&&r) { r.luas.push(a); lot.push(a) } continue }
+    const s=t.s.toUpperCase().replace(/[^\p{L}\d\/&() \n-]+/gu,' ').replace(/\s+/g,' ').trim(); if (tingkat(s)!==null) { out.floor=tingkat(s); continue } if (!r||!/\p{L}{2}/u.test(s)||s.length>40||/^(LUAS|AREA)\b/.test(s)) continue; r.texts.push({s,at:t.at}) }
+  const kotak=p=>({x:p.x,y:p.y,X:p.X,Y:p.Y}); for (const p of voids.map(kotak)) { const r=ruang.get(lab[Math.max(0,sel([(p.x+p.X)/2,(p.y+p.Y)/2]))]); if (r&&Math.abs(r.area-(p.X-p.x)*(p.Y-p.y))<Math.max(.3,r.area*.2)) r.void=true }
+  const list=[...ruang.values()].filter(r=>r.area>=.25).sort((a,b)=>b.area-a.area); if (ruang.size>list.length) notes.push('Petak yang terlalu kecil diabaikan.');
+  for (const r of list) { r.texts.sort((a,b)=>a.at[1]-b.at[1]||a.at[0]-b.at[0]); const main=r.texts.find(t=>MAIN.test(t.s)), first=main||r.texts[0]; if (!first) continue;
+    r.nama=main?main.s:r.texts.filter(t=>Math.abs(t.at[0]-first.at[0])<1.2&&t.at[1]-first.at[1]<.7).map(t=>t.s).join(' ').slice(0,40) }
+  const utama=list.find(r=>r.nama&&MAIN.test(r.nama))||list.find(r=>!r.void&&!r.putus&&!(r.nama&&LUAR.test(r.nama))), pakai=new Set(), unik=s=>{ let t=s,k=2; while (pakai.has(t.toUpperCase())) t=s+' '+k++; pakai.add(t.toUpperCase()); return t }; let nb2=1;
+  for (const r of list) { r.open=!r.void&&r!==utama&&(!!r.putus||!!r.nama&&LUAR.test(r.nama));
+    if (r.void) { r.label=unik('Void'); continue } if (!r.nama||/^BILIK$/.test(r.nama)) { r.ragu=!r.nama&&r!==utama; r.label=r===utama?unik('Kediaman'):unik('Bilik '+nb2++) } else r.label=unik(gaya(r.nama)) }
+
+  // Setiap ruang dipecah kepada segi empat terbesar, supaya bentuk L jadi beberapa kotak senama.
+  for (const r of list) { const ada=(i,j)=>i>=0&&j>=0&&i<nx&&j<ny&&r.cells.has(id(i,j)); r.boxes=[];
+    while (r.cells.size) { let best=null; const t=new Int32Array(nx);
+      for (let j=0;j<ny;j++) { for (let i=0;i<nx;i++) t[i]=ada(i,j)?t[i]+1:0; const st=[]; for (let i=0;i<=nx;i++) { let s=i; while (st.length&&st.at(-1)[1]>(i<nx?t[i]:0)) { const [a,h]=st.pop(); s=a; const luas=(xa[i]-xa[a])*(ya[j+1]-ya[j+1-h]); if (!best||luas>best.luas+1e-9) best={luas,a,b:i,c:j+1-h,d:j+1} } if (i<nx&&t[i]&&(!st.length||st.at(-1)[1]<t[i])) st.push([s,t[i]]) } }
+      for (let j=best.c;j<best.d;j++) for (let i=best.a;i<best.b;i++) r.cells.delete(id(i,j)); r.boxes.push({x:xa[best.a],y:ya[best.c],X:xa[best.b],Y:ya[best.d]}) } }
+  const b2=v=>Math.round(v*100)/100; let semua=[];
+  for (const r of list) for (const b of r.boxes) { const o={name:r.label,x:b2(b.x),y:b2(b.y),w:0,h:0,open:!!r.open,void:!!r.void,r}; o.w=b2(b2(b.X)-o.x); o.h=b2(b2(b.Y)-o.y); if (o.w<=0||o.h<=0) continue; o.b=b; semua.push(o) }
+  for (const {k,p} of potong) { const x=k[0]==='n'?p.X:p.x, y=k[1]==='b'?p.Y:p.y, o=semua.find(o=>Math.abs((k[0]==='n'?o.b.X:o.b.x)-x)<.005&&Math.abs((k[1]==='b'?o.b.Y:o.b.y)-y)<.005); if (!o) { if (!notes.includes('Ada dinding condong yang perlu dibetulkan.')) notes.push('Ada dinding condong yang perlu dibetulkan.'); continue } o.serong={...o.serong,[k]:[b2(p.X-p.x),b2(p.Y-p.y)]}; o.r.area-=(p.X-p.x)*(p.Y-p.y)/2 }
+  out.boxes=semua.map(({r,b,...o})=>({...o,ragu:!!r.ragu})); out.area=list.filter(r=>!r.void).reduce((a,r)=>a+r.area,0);
+  // Luas yang tertulis dibanding dengan ruang itu sendiri, seluruh pelan, atau pelan tanpa ruang terbuka.
+  const rumah=list.filter(r=>!r.void&&!r.open).reduce((a,r)=>a+r.area,0), sama=(a,b)=>Math.abs(a-b)<=Math.max(.05,b*.004); out.luas=list.flatMap(r=>r.luas.map(v=>({v,ok:sama(r.area,v)||sama(out.area,v)||sama(rumah,v)})));
+  out.ragu=list.filter(r=>r.ragu).length; out.ruang=list.length; return out;
+}
+
+// Seluruh fail: {rumah:[{name, plans}], warna:{warna:panjang}, unit}. opt: {warna, unit}
+function rumah(raw,opt={}) {
+  const g=DWG.groups(raw), all=[g.loose,...g.blocks], warna={}; for (const o of all) for (const s of o.segs) warna[s.c]=(warna[s.c]||0)+1;
+  const c=opt.warna||'putih', segs=all.flatMap(o=>o.segs.filter(s=>s.c===c)), u=opt.unit||({4:.001,6:1})[raw.unit]&&(({4:.001,6:1})[raw.unit]===unit(segs)?unit(segs):0)||unit(segs), k=p=>[p[0]*u,p[1]*u], out=[];
+  const buat=(name,o)=>{ const S=o.segs.filter(s=>s.c===c).map(s=>({...s,a:k(s.a),b:k(s.b)})), T=o.texts.map(t=>({s:t.s,at:k(t.at)})); if (!S.length) return [];
+    const cs=clusters(S).map(l=>({l,b:box(l)})).filter(o=>Math.max(o.b.w,o.b.h)>=1.5), jauh=(b,[x,y])=>Math.hypot(Math.max(b.x0-x,0,x-b.x1),Math.max(b.y0-y,0,y-b.y1)), milik=cs.map(()=>[]);
+    for (const t of T) { let m=-1,d=4; cs.forEach((o,i)=>{ const e=jauh(o.b,t.at); if (e<d) { d=e; m=i } }); if (m>=0) milik[m].push(t) }
+    let P=cs.map((o,i)=>{ const p=plan(o.l,milik[i]); p.curved=!!o.l.some(s=>s.curve); return Object.assign(p,{at:o.b}) }); const ada=P.filter(p=>p.area>=4); P=ada.length?ada:P.sort((a,b)=>b.lines.length-a.lines.length).slice(0,1);
+    if (!P.length) return []; P.sort((a,b)=>{ const x=Math.min(a.at.x1,b.at.x1)-Math.max(a.at.x0,b.at.x0); return x>0?a.at.y0-b.at.y0:a.at.x0-b.at.x0 });
+    const info={curved:o.curved,skip:o.skip}, susun=l=>{ const pakai=new Set(); for (const p of l) if (p.floor>=0&&!pakai.has(p.floor)) { p.f=p.floor; pakai.add(p.f) } for (const p of l) if (p.f===undefined) { let f=0; while (pakai.has(f)) f++; p.f=f; pakai.add(f) } return l };
+    const banyak=P.length>4||P.length>1&&P.some(p=>P.some(q=>p!==q&&p.floor>=0&&p.floor===q.floor)); // terlalu banyak untuk satu rumah
+    return banyak?P.map((p,i)=>({name:`${name?name+' ':''}pelan ${i+1}`,plans:susun([p]),...info})):[{name,plans:susun(P),...info}] };
+  const blok=g.blocks.filter(b=>!b.ulang).flatMap(b=>buat(b.name.replace(/^\*.*/,''),b)).filter(h=>h.plans.some(p=>p.area>=12));
+  if (blok.length) out.push(...blok,...buat('',g.loose).filter(h=>h.plans.some(p=>p.area>=12)));
+  else out.push(...buat('',{segs:all.flatMap(o=>o.segs),texts:all.flatMap(o=>o.texts),curved:all.reduce((a,o)=>a+o.curved,0),skip:0})); // block kecil (pintu, tingkap) ikut garisan di sekelilingnya
+  out.sort((a,b)=>a.name.localeCompare(b.name,'ms',{numeric:true})); return {rumah:out,warna,unit:u,broken:raw.broken};
+}
+// Jadikan data XpressCAD. Tingkat pertama yang ada mesti tingkat bawah.
+function data(h) {
+  const P=h.plans.filter(p=>p.f!==null), F=[...new Set(P.map(p=>p.f))].sort((a,b)=>a-b), items=[], latar=[]; let id=1;
+  for (const p of P) { const f=F.indexOf(p.f); for (const b of p.boxes) { const o={kind:'bilik',name:b.name,floor:f,x:b.x,y:b.y,w:b.w,h:b.h,type:'asal',open:b.open}; if (b.void) o.void=true; if (b.serong) o.serong=b.serong; items.push(o) } for (const l of p.lines) latar.push([f,...l.map(v=>Math.round(v*1000)/1000)]) }
+  return {house:'',unit:'m',floors:Math.max(1,F.length),items,tindih:1,latar};
+}
+return {rumah,data,plan};
+})();
+
+// ---------- Seret DWG: pratonton dan simpan sebagai template ----------
+const dwgFail=f=>/\.(dwg|dxf)$/i.test(f.name);
+let dwgSibuk=false;
+async function terimaFail(files) {
+  const l=[...files], cad=l.filter(dwgFail), json=l.filter(f=>/\.json$/i.test(f.name)), lain=l.length-cad.length-json.length;
+  if (tour) return toast('Habiskan atau langkau latihan dulu.','Tutup',()=>{});
+  if (dwgSibuk) return toast('Siapkan fail yang sedang dibuka dulu.','Tutup',()=>{});
+  popTo(''); if (json.length) await loadTpl(json); if (!cad.length) { if (lain) toast('Hanya fail DWG, DXF atau template JSON boleh dimasukkan.','Tutup',()=>{}); return }
+  dwgSibuk=true; const siap=[];
+  try { for (const f of cad) { const r=await bukaDwg(f); if (r==='henti') break; siap.push(...r) } } finally { dwgSibuk=false; if ($('dwgQ').open) $('dwgQ').close() }
+  if (siap.length) { render(); if (!S.latar) { if (isPhone()) sheetTo(''); popTo('tpl') } toast(siap.length===1?`Template ${siap[0]} disimpan.`:`${siap.length} template disimpan.`,'Tutup',()=>{}) }
+}
+async function bukaDwg(f) {
+  const Q=$('dwgQ'), nama=f.name.replace(/\.[^.]+$/,''), mk=(p,tag,o={})=>p.appendChild(Object.assign(document.createElement(tag),o)), N='http://www.w3.org/2000/svg';
+  const buka=()=>{ Q.replaceChildren(); if (!Q.open) Q.showModal(); Q.scrollTop=0 };
+  buka(); mk(Q,'h2',{textContent:`Membaca ${f.name}`}); await new Promise(r=>setTimeout(r,60));
+  let raw, D, opt={}; const kira=()=>{ D=KESAN.rumah(raw,opt) };
+  try { raw=DWG.read(await f.arrayBuffer()); kira() } catch (e) { console.warn(e); Q.close(); await ask(`${f.name} tak dapat dimasukkan`,/[.]$/.test(e.message)?e.message:'Ada sesuatu dalam lukisan ini yang app tak faham. Simpan semula dalam AutoCAD dan cuba lagi.',[],'Tutup'); return [] }
+  if (!D.rumah.length) { // tiada garisan putih yang berguna
+    const w=Object.entries(D.warna).filter(([k])=>k!=='putih').sort((a,b)=>b[1]-a[1]).slice(0,6); Q.close();
+    if (!w.length) { await ask('Tiada pelan dalam fail ini','App tak jumpa garisan dinding dalam '+f.name+'.',[],'Tutup'); return [] }
+    const a=await ask('Tiada pelan berwarna putih','Template diambil daripada garisan putih. Kalau rumah ini dilukis dengan warna lain, pilih warnanya.',w.map(([k,n])=>[k,`${k[0].toUpperCase()+k.slice(1)}, ${n} garisan`])); if (!a) return [];
+    opt.warna=a; kira(); if (!D.rumah.length) { await ask('Tiada pelan dalam warna itu','Cuba semak fail ini dalam AutoCAD.',[],'Tutup'); return [] }
+  }
+  // Gambar: garisan asal biru di belakang, kotak di atas.
+  const gambar=(h,pilih)=>{ const s=document.createElementNS(N,'svg'), put=(tag,a,t)=>{ const e=document.createElementNS(N,tag); for (const k in a) e.setAttribute(k,a[k]); if (t!=null) e.textContent=t; s.append(e); return e };
+    let X=0, H=0; const P=h.plans.filter(p=>p.f!==null||!pilih).sort((a,b)=>a.f-b.f); for (const p of P) H=Math.max(H,p.h); const W=P.reduce((a,p)=>a+p.w,0)+(P.length-1)*1.5, m=Math.max(W,H)*.03+.1; s.setAttribute('viewBox',`${-m} ${-m-(P.length>1&&pilih?.8:0)} ${W+2*m} ${H+2*m+(P.length>1&&pilih?.8:0)}`);
+    for (const p of P) { const garis=()=>put('path',{d:p.lines.map(([a,b,c,d])=>`M${a+X} ${b}L${c+X} ${d}`).join(''),fill:'none',stroke:'#7fc4ea','stroke-width':1,'vector-effect':'non-scaling-stroke',opacity:pilih?.75:1,'pointer-events':'none'});
+      if (pilih) for (const b of p.boxes) { const c=p.boxes.filter(o=>o.name===b.name), pts=potongBucu(b).map(([x,y])=>(x+X)+','+y).join(' '), g=put('polygon',{points:pts,fill:b.ragu?'#ffd34d':b.void?'#000':'#fff','fill-opacity':b.ragu?.35:b.void?.35:.16,stroke:'#fff','stroke-width':c.length>1?0:1.5,'vector-effect':'non-scaling-stroke',tabindex:0,role:'button','aria-label':'Tukar nama '+b.name}); g.style.cursor='pointer'; g.onclick=()=>pilih(p,b.name); g.onkeydown=e=>{ if (e.key==='Enter'||e.key===' ') { e.preventDefault(); pilih(p,b.name) } } }
+      garis(); if (pilih) { const seen=new Set(); for (const b of [...p.boxes].sort((a,b)=>b.w*b.h-a.w*a.h)) { if (seen.has(b.name)||b.void) continue; seen.add(b.name); const kata=b.name.split(' ').reduce((l,w)=>{ const e=l.at(-1); if (e&&(e+' '+w).length<9) l[l.length-1]=e+' '+w; else l.push(w); return l },[]), z=Math.min(.55,b.w*.9/(Math.max(...kata.map(k=>k.length))*.58),b.h*.85/(kata.length*1.15)); kata.forEach((k,i)=>put('text',{x:X+b.x+b.w/2,y:b.y+b.h/2+(i-(kata.length-1)/2)*z*1.15,'font-size':z,fill:'#fff','text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'},k)) }
+        if (P.length>1) put('text',{x:X+p.w/2,y:-.45,'font-size':.5,fill:'#b9c6ce','text-anchor':'middle'},floorName(P.indexOf(p))) }
+      X+=p.w+1.5 }
+    return s };
+  const potongBucu=b=>{ const q=b.serong||{}, X=b.x+b.w, Y=b.y+b.h, o=[]; const t=(k,p,a,c)=>o.push(...(q[k]?[a(q[k]),c(q[k])]:[p])); t('ka',[b.x,b.y],s=>[b.x,b.y+s[1]],s=>[b.x+s[0],b.y]); t('na',[X,b.y],s=>[X-s[0],b.y],s=>[X,b.y+s[1]]); t('nb',[X,Y],s=>[X,Y-s[1]],s=>[X-s[0],Y]); t('kb',[b.x,Y],s=>[b.x+s[0],Y],s=>[b.x,Y-s[1]]); return o };
+
+  let L=D.rumah; const tutup=(v,done)=>{ Q.oncancel=null; done(v) };
+  if (L.length>1) { // pilih rumah yang nak dimasukkan
+    const pilih=new Set(L.length<=12?L:[]), ok=await new Promise(done=>{ buka(); Q.oncancel=e=>{ e.preventDefault(); tutup(false,done) };
+      mk(Q,'h2',{textContent:`${L.length} rumah dalam ${nama}`}); mk(Q,'p',{textContent:'Pilih yang nak dijadikan template.'}); const G=mk(Q,'div',{className:'dwgGrid'}), go=mk(Q,'button',{className:'main'}), sem=()=>{ go.textContent=pilih.size?`Teruskan dengan ${pilih.size} rumah`:'Pilih satu rumah dulu' };
+      for (const h of L) { const b=mk(G,'button',{}); b.setAttribute('aria-pressed',pilih.has(h)); b.append(gambar(h)); mk(b,'span',{textContent:h.name||'Garisan terus'}); b.onclick=()=>{ pilih.has(h)?pilih.delete(h):pilih.add(h); b.setAttribute('aria-pressed',pilih.has(h)); sem() } }
+      go.onclick=()=>{ if (pilih.size) tutup(true,done) }; mk(Q,'button',{textContent:'Batal',onclick:()=>tutup(false,done)}); sem() });
+    if (!ok) return 'henti'; L=L.filter(h=>pilih.has(h));
+  }
+  const siap=[];
+  for (let i=0;i<L.length;i++) { let h=L[i], tajuk=D.rumah.length>1&&h.name?`${nama} ${h.name}`:nama;
+    for (;;) { const r=await new Promise(done=>{ buka(); Q.oncancel=e=>{ e.preventDefault(); tutup(null,done) };
+      const ada=()=>h.plans.some(p=>p.f!==null&&p.boxes.length);
+      mk(Q,'h2',{textContent:L.length>1?`Semak template, ${i+1} daripada ${L.length}`:'Semak template'}); const V=mk(Q,'div',{className:'dwgPelan'}), U=mk(Q,'div',{className:'dwgNama',hidden:true}), I=mk(Q,'div',{className:'dwgInfo'});
+      const lukis=()=>{ V.replaceChildren(gambar(h,(p,lama)=>{ U.hidden=false; U.replaceChildren(); const l=mk(U,'label',{textContent:'Nama ruang'}), x=mk(l,'input',{value:lama}); const pakai=()=>{ const t=x.value.trim().slice(0,40); if (!t) return x.focus(); let u=t,k=2; while (p.boxes.some(b=>b.name!==lama&&b.name.toUpperCase()===u.toUpperCase())) u=t+' '+k++; for (const b of p.boxes) if (b.name===lama) { b.name=u; b.ragu=false } U.hidden=true; lukis() };
+          mk(U,'button',{textContent:'Tukar',onclick:pakai}); x.onkeydown=e=>{ if (e.key==='Enter') { e.preventDefault(); pakai() } }; x.focus(); x.select() }));
+        I.replaceChildren(); const kata=(t,c='')=>mk(I,'p',{textContent:t,className:c}), F=h.plans.filter(p=>p.f!==null), ok=F.flatMap(p=>p.luas||[]), salah=ok.filter(l=>!l.ok), ragu=F.reduce((a,p)=>a+new Set(p.boxes.filter(b=>b.ragu).map(b=>b.name)).size,0), nota=[...new Set(F.flatMap(p=>p.notes))];
+        if (!ada()) kata('Bilik tak dapat dikesan kerana garisannya tak bertutup. Tekan Buka untuk betulkan: garisan asal kekal di belakang, dan anda lengkapkan dengan kotak.','bad');
+        else { kata(F.map(p=>`${F.length>1?floorName([...F].sort((a,b)=>a.f-b.f).indexOf(p))+': ':''}${p.w.toFixed(2)} x ${p.h.toFixed(2)} m, ${m2(p.area)}`).join('\n'));
+          if (ragu) kata(`${ragu} ruang kuning tiada nama dalam DWG. Tekan ruang itu untuk menamakannya, atau biarkan.`);
+          if (ok.length&&!salah.length) kata('Luas sama dengan yang tertulis dalam DWG.','baik'); if (salah.length) kata(`Luas tertulis ${salah.slice(0,3).map(l=>l.v.toFixed(2)).join(', ')} tak sama dengan kiraan app. Semak dulu.`,'bad') }
+        if (h.curved) nota.push('Dinding melengkung dijadikan lurus.'); if (D.broken) nota.push(`${D.broken} objek dalam DWG tak dapat dibaca.`); nota.forEach(t=>kata(t)) };
+      if (h.plans.length>1) { const T=mk(Q,'div',{className:'dwgTingkat'}); h.plans.forEach((p,n)=>{ const l=mk(T,'label',{textContent:`Pelan ${n+1} dari kiri`}), s=mk(l,'select'); for (let f=0;f<Math.min(MAXF,Math.max(h.plans.length,...h.plans.map(p=>p.f+1)));f++) mk(s,'option',{value:f,textContent:floorName(f)}); mk(s,'option',{value:'x',textContent:'Tak guna'}); s.value=p.f===null?'x':p.f;
+          s.onchange=()=>{ const v=s.value==='x'?null:+s.value, o=h.plans.find(q=>q!==p&&q.f===v); if (v!==null&&o) o.f=p.f; p.f=v; if (h.plans.every(q=>q.f===null)) p.f=0; [...T.querySelectorAll('select')].forEach((e,k)=>e.value=h.plans[k].f===null?'x':h.plans[k].f); lukis() } }) }
+      const ln=mk(Q,'label',{className:'dwgMedan',textContent:'Nama template'}), nm=mk(ln,'input',{value:tajuk}); nm.oninput=()=>tajuk=nm.value;
+      const lu=mk(Q,'label',{className:'dwgMedan',textContent:'Ukuran dalam DWG'}), un=mk(lu,'select'); mk(un,'option',{value:1,textContent:'Meter'}); mk(un,'option',{value:.001,textContent:'Milimeter'}); un.value=D.unit; un.onchange=()=>tutup('unit '+un.value,done);
+      const E=mk(Q,'p',{className:'bad'}); E.setAttribute('aria-live','polite'); if (ada()) mk(Q,'button',{className:'main',textContent:'Simpan template',onclick:()=>{ if (!nm.value.trim()) { E.textContent='Isi nama template dulu.'; return nm.focus() } tutup('simpan',done) }});
+      mk(Q,'button',{className:ada()?'':'main',textContent:'Buka untuk betulkan',onclick:()=>tutup('buka',done)}); mk(Q,'button',{textContent:L.length-i>1?'Langkau rumah ini':'Batal',onclick:()=>tutup(null,done)}); lukis() });
+      if (r?.startsWith('unit')) { const k=D.rumah.indexOf(h); opt.unit=+r.slice(5); kira(); const baru=D.rumah; if (!baru.length||baru.length!==D.rumah.length||!baru[k]) { opt.unit=undefined; kira() } const S0=L.slice(i).map(x=>x.name); L.splice(i,L.length-i,...S0.map(n=>D.rumah.find(x=>x.name===n)).filter(Boolean)); h=L[i]; if (!h) break; continue }
+      if (!r) break; const d=KESAN.data(h);
+      if (r==='buka') { Q.close(); if (!await mayReplace()) continue; show(d,{tpl:tajuk.trim()||nama,house:''}); delete S.tpl; $('dwgLatar').hidden=false; render(true); toast('Garisan biru ialah DWG asal. Bila siap, tekan nama template di atas, Simpan rumah ini.','Faham',()=>{}); return siap.length?siap:'henti' }
+      const n=tajuk.trim().replace(/\s+/g,' '), l=getTpl(), old=l.find(t=>t.name.toLowerCase()===n.toLowerCase()); if (old&&!await ask(`Ganti template ${old.name}?`,'Nama ini dah ada. Template lama akan diganti.',[['ya','Ganti','main']])) continue;
+      delete d.latar; if (!setTpl([...l.filter(x=>x!==old),{name:n,d}])) await ask('Simpanan browser penuh','Template ini ada sampai app ditutup sahaja. Buang template lama atau tekan Kongsi untuk simpan fail.',[],'Tutup'); siap.push(n); break } }
+  return siap;
+}
+{ let dalam=0; const bawaFail=e=>[...(e.dataTransfer?.types||[])].includes('Files'), tunjuk=v=>$('dwgDrop').hidden=!v;
+  addEventListener('dragenter',e=>{ if (bawaFail(e)) { e.preventDefault(); dalam++; tunjuk(true) } });
+  addEventListener('dragover',e=>{ if (bawaFail(e)) { e.preventDefault(); e.dataTransfer.dropEffect='copy' } });
+  addEventListener('dragleave',e=>{ if (bawaFail(e)&&--dalam<=0) { dalam=0; tunjuk(false) } });
+  addEventListener('drop',e=>{ if (!bawaFail(e)) return; e.preventDefault(); dalam=0; tunjuk(false); terimaFail(e.dataTransfer.files) });
+  $('dwgLatar').onclick=()=>change(()=>delete S.latar) }
 
 // ---------- Butang ----------
 const addItem=b=>change(()=>{ all=false; if (cutting) setCut(false,false); if (pulling) setPull(false,false); const r=S.items.filter(i=>i.floor===floor);

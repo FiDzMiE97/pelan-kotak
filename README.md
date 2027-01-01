@@ -34,6 +34,12 @@ Push sahaja, tiada nombor versi untuk dinaikkan. App membanding failnya dengan y
 - Fon: alat melukis dan Masuk senarai di bar bawah. PC dan laptop: alat di jalur kiri, senarai di panel kanan.
 - Hijau = Masuk senarai. Merah = ext dan padam sahaja.
 
+## DWG jadi template (1 Jan 2027)
+- Seret DWG (AutoCAD 2018 ke atas) atau DXF ke mana-mana dalam app, atau Pilih template > Muat DWG atau fail. Hanya garisan putih diambil.
+- Kod dalam `index.html`: `DWG` membaca fail (daripada MPJ Merger 3.1.4), `KESAN` menukar garisan kepada kotak ikut bentuk, kemudian pratonton. Layer, block dan tulisan hanya membantu. Uji: `node uji/dwg.cjs`.
+- Had: pintu dan tangga tidak dibawa masuk, dinding melengkung jadi lurus. Belum diuji dengan DWG rumah sebenar.
+- **Batalkan:** `git revert` commit "Seret DWG jadi template", atau ambil semula `index.html` daripada branch `sebelum-dwg`. Template yang sudah dimasukkan kekal boleh dibuka dalam versi lama.
+
 ## Status
 - Proto 1: DXF meter, mm dan kaki dibuka dalam AutoCAD 2024 dengan 0 ralat audit.
 - Belum diuji: muat naik gambar rujukan, dan guna pada skrin fon.
